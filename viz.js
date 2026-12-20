@@ -470,8 +470,42 @@ function initChooser(){
 }
 
 /* ====================== Static content built from data ====================== */
+/* ---- tô màu cú pháp Python (tự viết, không cần thư viện) ---- */
+const PY_KW=new Set('False None True and as assert break class continue def del elif else except finally for from global if import in is lambda nonlocal not or pass raise return try while with yield'.split(' '));
+const PY_BI=new Set('print len range sum min max sorted reversed list dict set tuple enumerate zip any all abs int float str iter next isinstance map filter self frozenset bool type repr'.split(' '));
+const PY_RE=/(#[^\n]*)|((?:[rRbBfFuU]{1,2})?(?:'''[\s\S]*?'''|"""[\s\S]*?"""|'(?:\\.|[^'\\\n])*'|"(?:\\.|[^"\\\n])*"))|(\b\d[\d_]*(?:\.\d+)?(?:[eE][+-]?\d+)?\b)|([A-Za-z_]\w*)|([\s\S])/g;
+function hlPython(src){
+  const e=s=>s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  let out='',prev='',m;PY_RE.lastIndex=0;
+  while((m=PY_RE.exec(src))){
+    if(m[1]){out+=`<span class="tk-c">${e(m[1])}</span>`;}
+    else if(m[2]){out+=`<span class="tk-s">${e(m[2])}</span>`;prev='';}
+    else if(m[3]){out+=`<span class="tk-n">${m[3]}</span>`;prev='';}
+    else if(m[4]){
+      const w=m[4];
+      if(PY_KW.has(w))out+=`<span class="tk-k">${w}</span>`;
+      else if(prev==='def'||prev==='class')out+=`<span class="tk-f">${w}</span>`;
+      else if(PY_BI.has(w))out+=`<span class="tk-b">${w}</span>`;
+      else out+=w;
+      prev=w;
+    }else{out+=e(m[5]);if(!/\s/.test(m[5]))prev='';}
+  }
+  return out;
+}
+function copyText(t){
+  try{return navigator.clipboard.writeText(t);}catch(_){}
+  const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();
+  try{document.execCommand('copy');}catch(_){}ta.remove();return Promise.resolve();
+}
 function fillCode(){
-  document.querySelectorAll('[data-code]').forEach(el=>{const c=CODE[el.dataset.code];if(c)el.textContent=c;});
+  document.querySelectorAll('[data-code]').forEach(el=>{
+    const c=CODE[el.dataset.code];if(!c)return;
+    el.innerHTML=hlPython(c);
+    const pre=el.closest('details');if(!pre||pre.querySelector('.copy'))return;
+    const b=document.createElement('button');b.type='button';b.className='copy';b.textContent='Sao chép';
+    b.addEventListener('click',()=>{Promise.resolve(copyText(c)).then(()=>{b.textContent='Đã chép';setTimeout(()=>{b.textContent='Sao chép';},1400);});});
+    pre.appendChild(b);
+  });
 }
 function loadDone(){try{return new Set(JSON.parse(localStorage.getItem('mth50-done')||'[]'));}catch(e){return new Set();}}
 function saveDone(s){try{localStorage.setItem('mth50-done',JSON.stringify([...s]));}catch(e){}}

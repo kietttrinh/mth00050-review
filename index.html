@@ -88,16 +88,30 @@
     <tr><td>Min-heap</td><td><code>heapq.heappush/heappop</code> với tuple <code>(khoảng_cách, đỉnh)</code></td><td>Tuple so sánh theo phần tử đầu.</td></tr>
     <tr><td>Max-heap</td><td>đẩy <code>-x</code> vào <code>heapq</code></td><td><code>heapq</code> chỉ có min-heap.</td></tr>
     <tr><td>Vô cùng</td><td><code>INF = float('inf')</code></td><td>Không cộng được với số âm để so sánh; luôn kiểm tra <code>d[u] != INF</code> trước khi nới lỏng với cạnh âm.</td></tr>
-    <tr><td>Danh sách kề</td><td><code>[[] for _ in range(n)]</code></td><td><code>[[]]*n</code> tạo n tham chiếu tới cùng một list: lỗi kinh điển.</td></tr>
-    <tr><td>Ma trận</td><td><code>[[0]*n for _ in range(n)]</code>, sao chép <code>[r[:] for r in M]</code></td><td><code>M.copy()</code> chỉ chép nông.</td></tr>
+    <tr><td>Node bất kỳ (chuỗi, số, tuple)</td><td>dict: <code>graph = {'s': ['a'], 'a': []}</code>, <code>dist = {v: INF for v in graph}</code></td><td>Đề của thầy cho node là chuỗi hoặc số bất kỳ, không phải <code>0..n-1</code>. Node là <b>khoá</b> của dict; phải hashable (tuple được, list thì không).</td></tr>
+    <tr><td>Danh sách kề</td><td><code>{v: [] for v in V}</code></td><td>Khởi tạo đủ khoá cho cả đỉnh cô lập. Với node là <code>0..n-1</code> mới dùng <code>[[] for _ in range(n)]</code>; <code>[[]]*n</code> tạo n tham chiếu tới cùng một list.</td></tr>
+    <tr><td>Ma trận</td><td><code>idx = {v: i for i, v in enumerate(V)}</code>, rồi <code>M = [[0]*n for _ in range(n)]</code></td><td>Đánh số tạm để dùng ma trận hay bitmask; <code>V[i]</code> đổi ngược lại. <code>M.copy()</code> chỉ chép nông.</td></tr>
+    <tr><td>Chưa thăm</td><td><code>dist[v] is None</code> hoặc <code>v not in seen</code></td><td>Đừng viết <code>if not dist[v]</code>: khoảng cách <code>0</code> cũng là falsy.</td></tr>
     <tr><td>Đệ quy sâu</td><td><code>sys.setrecursionlimit(10**6)</code> hoặc viết bản lặp</td><td>DFS trên đồ thị dài dễ tràn ngăn xếp.</td></tr>
     <tr><td>Tập con</td><td>bitmask: <code>mask&gt;&gt;i&amp;1</code>, <code>mask|(1&lt;&lt;i)</code></td><td>Held–Karp, đếm đường Hamilton.</td></tr>
   </table></div>
+  <h3>Các dạng input trong đề của thầy</h3>
+  <div class="tblwrap"><table class="dt">
+    <tr><th>Dạng</th><th>Ví dụ</th><th>Dùng ở</th></tr>
+    <tr><td>Danh sách kề, không trọng số</td><td><code>{0: [1, 2], 1: [0, 3], 4: []}</code></td><td>BFS, Euler, Hamilton</td></tr>
+    <tr><td>Danh sách kề, có trọng số</td><td><code>{'s': [('a', 4), ('b', 1)], 't': []}</code></td><td>Dijkstra</td></tr>
+    <tr><td>Danh sách đỉnh + danh sách cạnh</td><td><code>V = ['s','a']</code>, <code>E = [('s','a',4)]</code></td><td>Bellman–Ford, Floyd–Warshall, Kruskal</td></tr>
+    <tr><td>Mạng (dict lồng dict)</td><td><code>{'s': {'a': 3, 'b': 2}, 't': {}}</code></td><td>Luồng cực đại</td></tr>
+  </table></div>
+  <p>Đề thường ghi “mọi đỉnh đều là khoá của <code>graph</code>”, nên đỉnh cô lập vẫn có mặt và phải có kết quả (thường là <code>None</code>). Toàn bộ code trên trang này dùng dict nên chạy được với node là số, chuỗi hay tuple.</p>
+  <div class="callout"><b>Notebook ôn tập</b>Bản tương tác để chạy và làm bài tập (14 bài có ô kiểm tra tự động, gợi ý, lời giải, gồm đủ 6 câu của đề thi thử): file <code>ontap_do_thi_MTH50.ipynb</code> (gửi kèm trong cuộc trò chuyện). Mở bằng Jupyter, VS Code, Colab hoặc Kaggle.</div>
   <details class="code"><summary>Đoạn code mẫu: các thao tác trên</summary><pre><code data-code="toolkit"></code></pre></details>
   <div class="callout pit"><b>Lỗi hay mất điểm</b><ul>
     <li>Quên cạnh ngược khi đồ thị vô hướng.</li>
     <li>Đồ thị không liên thông nhưng chỉ chạy từ một đỉnh.</li>
-    <li>Đánh số đỉnh từ 1 nhưng mảng từ 0.</li>
+    <li>Đánh số đỉnh từ 1 nhưng mảng từ 0. Cách thoát: dùng dict, node là khoá.</li>
+    <li>Đẩy <code>(dist, node)</code> vào heap khi node là chuỗi lẫn số: hai khoảng cách bằng nhau thì Python so sánh node và báo <code>TypeError</code>. Thêm bộ đếm phá hoà: <code>(dist, next(tie), node)</code>.</li>
+    <li>Sửa trực tiếp input (<code>graph</code>, <code>capacity</code>): sao chép trước khi sửa.</li>
     <li>Hòa khoảng cách: không nêu quy ước (chọn đỉnh nhỏ hơn theo thứ tự chữ cái) khi đề yêu cầu một kết quả cụ thể.</li>
   </ul></div>
 </section>
@@ -170,7 +184,7 @@ D H</textarea>
   <ul>
     <li><b>BFS</b> dùng hàng đợi (vào cuối, ra đầu). Mọi đỉnh cách nguồn $k$ cạnh được lấy ra trước mọi đỉnh cách $k+1$ cạnh.</li>
     <li><b>DFS</b> dùng ngăn xếp (hoặc đệ quy). Ngăn xếp luôn là đường đi từ nguồn tới đỉnh đang xét.</li>
-    <li>Cả hai chỉ thăm mỗi đỉnh một lần nhờ mảng đánh dấu, và cả hai dựng ra một cây khung của thành phần liên thông chứa nguồn.</li>
+    <li>Cả hai chỉ thăm mỗi đỉnh một lần nhờ tập đã thăm, và cả hai dựng ra một cây khung của thành phần liên thông chứa nguồn.</li>
   </ul>
   <h3>Chạy thử trên đồ thị 10 đỉnh</h3>
   <p>Láng giềng được xét theo thứ tự chữ cái. Trọng số bị bỏ qua ở đây.</p>
@@ -291,7 +305,7 @@ D H</textarea>
     <li>Bản heap: mỗi lần nới lỏng thành công đẩy một bản ghi, tối đa $m$ bản ghi, mỗi thao tác $O(\log m)=O(\log n)$: $O((n+m)\log n)$. Tốt cho đồ thị thưa.</li>
     <li>Dòng <code>if du &gt; d[u]: continue</code> loại các bản ghi cũ; thiếu nó thuật toán vẫn đúng nhưng chậm.</li>
   </ul></div>
-  <details class="code"><summary>Code Python: Dijkstra bằng heap và bản mảng khớp bảng của thầy</summary><pre><code data-code="dijkstra"></code></pre></details>
+  <details class="code"><summary>Code Python: Dijkstra bằng heap và bản in từng bước khớp bảng của thầy</summary><pre><code data-code="dijkstra"></code></pre></details>
 
   <h3>Bellman–Ford</h3>
   <p><b>Ý tưởng:</b> nới lỏng <b>mọi cạnh</b>, lặp $n-1$ lần. Nếu vòng thứ $n$ vẫn cải thiện được thì có chu trình âm đến được từ nguồn. Ví dụ dưới đây (có cạnh âm) cần 3 vòng thì ổn định.</p>
