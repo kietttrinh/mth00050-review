@@ -35,7 +35,7 @@ Then open http://localhost:8000.
 
 ## Notebook
 
-[Open in Colab](https://colab.research.google.com/github/kietttrinh/mth00050-review/blob/main/notebooks/graph-theory-review-mth00050.ipynb)
+[Open in Colab](https://colab.research.google.com/github/kietttrinh/mth00050-review/blob/main/notebooks/graph-theory.ipynb)
 or open the `.ipynb` file in Jupyter, VS Code or Kaggle.
 
 ## Deployment
