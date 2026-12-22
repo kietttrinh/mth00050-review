@@ -99,8 +99,8 @@ function copyText(t){
 function addButtons(pre,getText,extra){
   if(pre.querySelector(':scope > .buttons'))return;
   const box=document.createElement('div');box.className='buttons';
-  const b=document.createElement('button');b.type='button';b.className='clip-button';b.title='Sao chép mã';b.setAttribute('aria-label','Sao chép mã');
-  const tip=document.createElement('i');tip.className='tooltiptext';tip.textContent='Đã chép';b.appendChild(tip);
+  const b=document.createElement('button');b.type='button';b.className='clip-button';b.title='Copy to clipboard';b.setAttribute('aria-label','Copy to clipboard');
+  const tip=document.createElement('i');tip.className='tooltiptext';tip.textContent='Copied!';b.appendChild(tip);
   b.addEventListener('click',()=>{Promise.resolve(copyText(getText())).then(()=>{b.classList.add('tooltipped');setTimeout(()=>b.classList.remove('tooltipped'),1200);});});
   box.appendChild(b);if(extra)extra(box);pre.appendChild(box);
 }

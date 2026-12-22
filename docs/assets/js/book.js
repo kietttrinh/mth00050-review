@@ -78,7 +78,7 @@
   var cur = idx >= 0 ? flat[idx] : null;
 
   /* ---------- theme (same set and storage model as mdBook) ---------- */
-  var THEMES = [['default_theme', 'Tự động'], ['light', 'Sáng'], ['rust', 'Rust'], ['coal', 'Coal'], ['navy', 'Navy'], ['ayu', 'Ayu']];
+  var THEMES = [['default_theme', 'Auto'], ['light', 'Light'], ['rust', 'Rust'], ['coal', 'Coal'], ['navy', 'Navy'], ['ayu', 'Ayu']];
   var CLASSES = ['light', 'rust', 'coal', 'navy', 'ayu'];
   var html = document.documentElement;
   function savedTheme() { try { return localStorage.getItem(KEY_THEME) || 'default_theme'; } catch (e) { return 'default_theme'; } }
@@ -137,7 +137,7 @@
   var prev = idx > 0 ? flat[idx - 1] : null, next = idx >= 0 && idx < flat.length - 1 ? flat[idx + 1] : null;
   function navLink(it, dir, cls) {
     if (!it) return '';
-    var label = dir === 'prev' ? 'Chương trước: ' : 'Chương sau: ';
+    var label = dir === 'prev' ? 'Previous chapter: ' : 'Next chapter: ';
     return '<a rel="' + dir + '" href="' + href(it.p) + '" class="' + cls + ' ' + (dir === 'prev' ? 'previous' : 'next') +
       '" title="' + label + esc(it.t) + '" aria-label="' + label + esc(it.t) + '" aria-keyshortcuts="' + (dir === 'prev' ? 'Left' : 'Right') + '">' + (dir === 'prev' ? I.left : I.right) + '</a>';
   }
@@ -149,38 +149,38 @@
   shell.id = 'mdbook-body-container';
   shell.innerHTML =
     '<input type="checkbox" id="mdbook-sidebar-toggle-anchor" class="hidden">' +
-    '<nav id="mdbook-sidebar" class="sidebar" aria-label="Mục lục"><mdbook-sidebar-scrollbox class="sidebar-scrollbox">' + tocHtml() + '</mdbook-sidebar-scrollbox>' +
+    '<nav id="mdbook-sidebar" class="sidebar" aria-label="Table of contents"><mdbook-sidebar-scrollbox class="sidebar-scrollbox">' + tocHtml() + '</mdbook-sidebar-scrollbox>' +
     '<div id="mdbook-sidebar-resize-handle" class="sidebar-resize-handle"><div class="sidebar-resize-indicator"></div></div></nav>' +
     '<div id="mdbook-page-wrapper" class="page-wrapper"><div class="page">' +
     '<div id="mdbook-menu-bar-hover-placeholder"></div>' +
     '<div id="mdbook-menu-bar" class="menu-bar sticky"><div class="left-buttons">' +
-    '<label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Bật tắt mục lục" aria-label="Bật tắt mục lục" aria-controls="mdbook-sidebar">' + I.bars + '</label>' +
-    '<button id="mdbook-theme-toggle" class="icon-button" type="button" title="Đổi giao diện" aria-label="Đổi giao diện" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">' + I.brush + '</button>' +
-    '<ul id="mdbook-theme-list" class="theme-popup" aria-label="Giao diện" role="menu">' + themeItems + '</ul>' +
-    '<button id="mdbook-search-toggle" class="icon-button" type="button" title="Tìm kiếm (/)" aria-label="Tìm kiếm" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">' + I.search + '</button></div>' +
+    '<label id="mdbook-sidebar-toggle" class="icon-button" for="mdbook-sidebar-toggle-anchor" title="Toggle table of contents" aria-label="Toggle table of contents" aria-controls="mdbook-sidebar">' + I.bars + '</label>' +
+    '<button id="mdbook-theme-toggle" class="icon-button" type="button" title="Change theme" aria-label="Change theme" aria-haspopup="true" aria-expanded="false" aria-controls="mdbook-theme-list">' + I.brush + '</button>' +
+    '<ul id="mdbook-theme-list" class="theme-popup" aria-label="Themes" role="menu">' + themeItems + '</ul>' +
+    '<button id="mdbook-search-toggle" class="icon-button" type="button" title="Search (/)" aria-label="Search" aria-expanded="false" aria-keyshortcuts="/ s" aria-controls="mdbook-searchbar">' + I.search + '</button></div>' +
     '<h1 class="menu-title">' + esc(BOOK_TITLE) + '</h1>' +
-    '<div class="right-buttons"><a href="#" id="mdbook-print" title="In trang này" aria-label="In trang này">' + I.print + '</a>' +
-    '<a href="' + REPO + '" title="Mã nguồn" aria-label="Mã nguồn trên GitHub">' + I.git + '</a></div></div>' +
+    '<div class="right-buttons"><a href="#" id="mdbook-print" title="Print this page" aria-label="Print this page">' + I.print + '</a>' +
+    '<a href="' + REPO + '" title="Source code" aria-label="Source code on GitHub">' + I.git + '</a></div></div>' +
     '<div id="mdbook-search-wrapper" class="hidden"><form id="mdbook-searchbar-outer" class="searchbar-outer"><div class="search-wrapper">' +
-    '<input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Tìm trong sách …" aria-controls="mdbook-searchresults-outer" autocomplete="off">' +
+    '<input type="search" id="mdbook-searchbar" name="searchbar" placeholder="Search the book …" aria-controls="mdbook-searchresults-outer" autocomplete="off">' +
     '<div class="spinner-wrapper">' + I.spin.replace('<span class="fa-svg">', '<span class="fa-svg" id="fa-spin">') + '</div></div></form>' +
     '<div id="mdbook-searchresults-outer" class="searchresults-outer hidden"><div id="mdbook-searchresults-header" class="searchresults-header"></div><ul id="mdbook-searchresults"></ul></div></div>' +
     '<div id="mdbook-content" class="content"></div></div>' +
-    '<nav class="nav-wide-wrapper" aria-label="Chuyển chương">' + navLink(prev, 'prev', 'nav-chapters') + navLink(next, 'next', 'nav-chapters') + '</nav></div>';
+    '<nav class="nav-wide-wrapper" aria-label="Chapter navigation">' + navLink(prev, 'prev', 'nav-chapters') + navLink(next, 'next', 'nav-chapters') + '</nav></div>';
 
   var help = document.createElement('div');
   help.id = 'mdbook-help-container';
-  help.innerHTML = '<div id="mdbook-help-popup"><h2 class="mdbook-help-title">Phím tắt</h2><div>' +
-    '<p>Nhấn <kbd>←</kbd> hoặc <kbd>→</kbd> để chuyển chương</p>' +
-    '<p>Nhấn <kbd>S</kbd> hoặc <kbd>/</kbd> để tìm kiếm</p>' +
-    '<p>Nhấn <kbd>?</kbd> để mở bảng này, <kbd>Esc</kbd> để đóng</p></div></div>';
+  help.innerHTML = '<div id="mdbook-help-popup"><h2 class="mdbook-help-title">Keyboard shortcuts</h2><div>' +
+    '<p>Press <kbd>←</kbd> or <kbd>→</kbd> to navigate between chapters</p>' +
+    '<p>Press <kbd>S</kbd> or <kbd>/</kbd> to search</p>' +
+    '<p>Press <kbd>?</kbd> to show this help, <kbd>Esc</kbd> to close it</p></div></div>';
 
   body.appendChild(help);
   body.appendChild(shell);
   var content = document.getElementById('mdbook-content');
   content.appendChild(main);
   var mob = document.createElement('nav');
-  mob.className = 'nav-wrapper'; mob.setAttribute('aria-label', 'Chuyển chương');
+  mob.className = 'nav-wrapper'; mob.setAttribute('aria-label', 'Chapter navigation');
   mob.innerHTML = navLink(prev, 'prev', 'mobile-nav-chapters') + navLink(next, 'next', 'mobile-nav-chapters') + '<div style="clear:both"></div>';
   content.appendChild(mob);
 
@@ -279,7 +279,7 @@
   function loadIndex() {
     if (index || loading) return; loading = true;
     sform.classList.add('searching');
-    shead.textContent = 'Đang lập chỉ mục …'; sout.classList.remove('hidden');
+    shead.textContent = 'Indexing …'; sout.classList.remove('hidden');
     var recs = [];
     Promise.all(flat.map(function (it) {
       return fetch(href(it.p)).then(function (r) { return r.text(); }).then(function (t) {
@@ -313,7 +313,7 @@
     });
     hits.sort(function (a, b) { return b.s - a.s; });
     sout.classList.remove('hidden');
-    shead.textContent = hits.length ? hits.length + ' kết quả' : 'Không có kết quả cho "' + q + '"';
+    shead.textContent = hits.length ? hits.length + (hits.length === 1 ? ' result' : ' results') : 'No results for "' + q + '"';
     sres.innerHTML = hits.slice(0, 30).map(function (h) {
       var r = h.r, pos = h.nt.indexOf(terms[0]), tz = '';
       if (r.text) {

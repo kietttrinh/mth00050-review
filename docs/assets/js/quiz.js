@@ -43,15 +43,15 @@
     if (!document.getElementById('quiz-' + bank) || host.id === 'quiz-' + bank) host.id = 'quiz-' + bank;
 
     var head = el('div', 'qhead');
-    head.appendChild(el('span', 'qtitle', 'Trắc nghiệm: ' + (LABELS[bank] || bank)));
-    head.appendChild(el('span', 'qcount', qs.length + ' câu hỏi'));
+    head.appendChild(el('span', 'qtitle', 'Quiz: ' + (LABELS[bank] || bank)));
+    head.appendChild(el('span', 'qcount', qs.length + (qs.length === 1 ? ' question' : ' questions')));
     host.appendChild(head);
 
     var tools = el('div', 'qtools');
-    var start = el('button', 'qbtn', open ? 'Thu gọn' : 'Bắt đầu');
+    var start = el('button', 'qbtn', open ? 'Collapse' : 'Start');
     start.type = 'button';
     var score = el('span', 'qscore');
-    var reset = el('button', 'qbtn', 'Làm lại');
+    var reset = el('button', 'qbtn', 'Retry');
     reset.type = 'button';
     tools.appendChild(start); tools.appendChild(score);
     if (open) tools.appendChild(reset);
@@ -59,7 +59,7 @@
 
     function refresh() {
       var t = tally(bank);
-      score.textContent = t.done ? t.done + '/' + t.total + ' đã làm, ' + t.got + ' đúng' : '';
+      score.textContent = t.done ? t.done + '/' + t.total + ' answered, ' + t.got + ' correct' : '';
     }
     refresh();
 
@@ -93,7 +93,7 @@
           x.why.hidden = false;
           x.b.classList.toggle('right', oi === q.a);
           x.b.classList.toggle('wrong', oi === chosen && oi !== q.a);
-          var tag = oi === q.a ? 'Đúng. ' : (oi === chosen ? 'Sai. ' : '');
+          var tag = oi === q.a ? 'Correct. ' : (oi === chosen ? 'Incorrect. ' : '');
           if (tag && !x.why.dataset.tagged) { x.why.insertAdjacentHTML('afterbegin', '<b>' + tag + '</b>'); x.why.dataset.tagged = '1'; }
         });
         typeset(item);
@@ -136,7 +136,7 @@
       return '<tr><td><a href="#quiz-' + k + '">' + LABELS[k] + '</a></td><td>' + t.done + '/' + t.total + '</td><td>' + t.got + '</td>' +
              '<td><span class="qbar"><span style="width:' + pct + '%"></span></span></td></tr>';
     }).join('');
-    host.innerHTML = '<div class="table-wrapper"><table class="qsum"><thead><tr><th>Nhóm</th><th>Đã làm</th><th>Đúng</th><th>Tiến độ</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
+    host.innerHTML = '<div class="table-wrapper"><table class="qsum"><thead><tr><th>Group</th><th>Answered</th><th>Correct</th><th>Progress</th></tr></thead><tbody>' + rows + '</tbody></table></div>';
   }
 
   function init() {

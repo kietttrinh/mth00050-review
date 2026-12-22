@@ -248,7 +248,7 @@
       var mk = markOf[off + 1];
       if (mk) {
         var b = H('span', 'step-marker', 'L' + (mk.mark + 1), ln);
-        b.title = 'Xem trạng thái sau dòng này';
+        b.title = 'Show the state after this line';
         b.addEventListener('click', function () {
           var j = self.T.steps.findIndex(function (s, x) { return s.m === mk.mark && x >= self.i; });
           if (j < 0) j = self.T.steps.findIndex(function (s) { return s.m === mk.mark; });
@@ -263,11 +263,11 @@
   Viewer.prototype.buildControls = function () {
     var self = this, c = H('div', 'trace-ctl', null, this.main);
     function mk(t, label, f) { var b = H('button', null, t, c); b.type = 'button'; b.title = label; b.setAttribute('aria-label', label); b.addEventListener('click', f); return b; }
-    mk('Đầu', 'Về bước đầu', function () { self.go(0); });
-    mk('Trước', 'Bước trước', function () { self.go(self.i - 1); });
-    this.play = mk('Tự chạy', 'Tự chạy hoặc dừng', function () { self.toggle(); });
-    mk('Sau', 'Bước sau', function () { self.go(self.i + 1); });
-    mk('Cuối', 'Đến bước cuối', function () { self.go(self.T.steps.length - 1); });
+    mk('Start', 'Go to the first step', function () { self.go(0); });
+    mk('Back', 'Previous step', function () { self.go(self.i - 1); });
+    this.play = mk('Play', 'Play or pause', function () { self.toggle(); });
+    mk('Next', 'Next step', function () { self.go(self.i + 1); });
+    mk('End', 'Go to the last step', function () { self.go(self.T.steps.length - 1); });
     this.cnt = H('span', 'cnt', '', c);
   };
 
@@ -275,7 +275,7 @@
     var view = H('div', 'trace-view', null, this.main);
     if (this.G) {
       var gw = H('div', 'trace-graph', null, view);
-      this.svg = S('svg', { viewBox: '0 0 580 ' + (this.G.h || 310), role: 'img', 'aria-label': 'Đồ thị minh họa' }, gw);
+      this.svg = S('svg', { viewBox: '0 0 580 ' + (this.G.h || 310), role: 'img', 'aria-label': 'Graph illustration' }, gw);
       this.buildGraph();
     }
     this.now = H('div', 'trace-now', null, view);
@@ -385,7 +385,7 @@
     this.lines.forEach(function (l) { l.classList.remove('on'); });
     for (var m in this.badges) this.badges[m].badge.classList.toggle('on', +m === s.m);
     if (this.badges[s.m]) this.badges[s.m].line.classList.add('on');
-    this.cnt.textContent = 'Bước ' + (this.i + 1) + ' / ' + n;
+    this.cnt.textContent = 'Step ' + (this.i + 1) + ' / ' + n;
     this.now.innerHTML = '<p><strong>L' + (s.m + 1) + '.</strong> ' + this.caption(this.i) + '</p>';
     if (this.svg) this.paint();
     if (this.timer && this.i >= n - 1) this.stop();
@@ -415,12 +415,12 @@
     var self = this;
     if (this.timer) { this.stop(); return; }
     if (this.i >= this.T.steps.length - 1) this.go(0);
-    this.play.textContent = 'Dừng';
+    this.play.textContent = 'Pause';
     this.timer = setInterval(function () { self.go(self.i + 1); }, 1100);
   };
   Viewer.prototype.stop = function () {
     if (this.timer) { clearInterval(this.timer); this.timer = null; }
-    if (this.play) this.play.textContent = 'Tự chạy';
+    if (this.play) this.play.textContent = 'Play';
   };
 
   function mountAll() {
