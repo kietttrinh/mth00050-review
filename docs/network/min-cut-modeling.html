@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lát cắt cực tiểu và mô hình hóa - Ôn tập đồ thị MTH50</title>
+<script>(function(){var h=document.documentElement,t;try{t=localStorage.getItem('mth50-theme')||'default_theme';}catch(e){t='default_theme';}if(t==='default_theme')t=matchMedia('(prefers-color-scheme: dark)').matches?'navy':'light';h.className=t+' js';})();</script>
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/variables.css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/general.css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/chrome.css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/print.css" media="print">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/fonts.css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/highlight.css" id="highlight-css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/tomorrow-night.css" id="tomorrow-night-css" disabled>
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/ayu-highlight.css" id="ayu-highlight-css" disabled>
+<link rel="stylesheet" href="../assets/vendor/rust-book/ferris.css">
+<link rel="stylesheet" href="../assets/vendor/rust-book/listing.css">
+<link rel="stylesheet" href="../assets/vendor/rust-book/caption.css">
+<link rel="stylesheet" href="../assets/vendor/rust-book/semantic-notes.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<link rel="stylesheet" href="../assets/css/site.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+<script defer src="../assets/vendor/highlightjs/highlight.js"></script>
+<script defer src="../assets/js/content.js"></script>
+<script defer src="../assets/js/quiz-data.js"></script>
+<script defer src="../assets/js/trace-data.js"></script>
+<script defer src="../assets/js/trace.js"></script>
+<script defer src="../assets/js/quiz.js"></script>
+<script defer src="../assets/js/app.js"></script>
+</head>
+<body>
+<main>
+<h1>Lát cắt cực tiểu và mô hình hóa</h1>
+
+<h2>Tìm lát cắt cực tiểu</h2>
+<p>Sau khi thuật toán luồng dừng, gọi $S$ là tập các đỉnh còn tới được từ $s$ trong đồ thị thặng dư và $T=V\setminus S$. Các cung của đồ thị gốc đi từ $S$ sang $T$ đều bão hòa, và tổng sức chứa của chúng bằng $|f^{*}|$ (định lý ở <a href="flow-networks.html">chương 8</a>). Hàm <code>min_cut</code> ở Đoạn mã 8-1 cài đặt đúng thủ tục này.</p>
+<div class="note"><h4 class="note-title">Lát cắt cực tiểu không duy nhất</h4>
+<p>Có thể có nhiều lát cắt cùng sức chứa cực tiểu. Cách lấy tập đỉnh tới được từ $s$ cho lát cắt có phía $S$ nhỏ nhất; lấy tập đỉnh không tới được $t$ ngược lại cho phía $S$ lớn nhất.</p></div>
+
+<h2>Quy về bài toán luồng</h2>
+<p>Nhiều bài toán không có dạng mạng luồng ngay từ đầu nhưng quy được về luồng cực đại bằng cách xây dựng mạng phù hợp.</p>
+<h3>Ghép cặp cực đại trên đồ thị hai phía</h3>
+<p>Cho đồ thị hai phía với hai tập $L$, $R$. Thêm nguồn $s$ nối tới mọi đỉnh của $L$, đích $t$ nhận từ mọi đỉnh của $R$, đặt sức chứa $1$ cho mọi cung. Luồng nguyên cực đại bằng kích thước của ghép cặp cực đại. Lý do: sức chứa $1$ ở các cung từ $s$ và đến $t$ buộc mỗi đỉnh tham gia nhiều nhất một cạnh được chọn; tính nguyên của luồng đảm bảo mỗi cạnh được chọn hoàn toàn hoặc không.</p>
+<h3>Sức chứa trên đỉnh</h3>
+<p>Nếu mỗi đỉnh $v$ có sức chứa $c(v)$, tách $v$ thành $v_{\text{in}}\to v_{\text{out}}$ với sức chứa $c(v)$; mọi cung vào $v$ trỏ tới $v_{\text{in}}$, mọi cung ra từ $v$ xuất phát từ $v_{\text{out}}$.</p>
+<h3>Nhiều nguồn và nhiều đích</h3>
+<p>Thêm siêu nguồn $s^{*}$ nối tới mọi nguồn với sức chứa vô hạn (hoặc bằng cung cấp của nguồn), và siêu đích $t^{*}$ tương tự.</p>
+<h3>Đường đi rời nhau theo cạnh</h3>
+<p>Số đường đi từ $s$ đến $t$ không dùng chung cạnh bằng luồng cực đại khi mọi cạnh có sức chứa $1$ (định lý Menger). Với đồ thị vô hướng, thay mỗi cạnh bằng hai cung ngược chiều có sức chứa $1$.</p>
+
+<h2>Cài đặt</h2>
+<pre><code>def max_matching(left, right, edges):          # also in Listing 8-1
+    cap = {'S': {u: 1 for u in left}, 'T': {}}
+    for u in left:  cap[u] = {}
+    for v in right: cap[v] = {'T': 1}
+    for u, v in edges: cap[u][v] = 1
+    return max_flow(cap, 'S', 'T')[0]</code></pre>
+<p>Tên <code>'S'</code> và <code>'T'</code> không được trùng với tên đỉnh có sẵn; nếu trùng, đổi sang một giá trị khác như <code>('src',)</code>.</p>
+<div class="note"><h4 class="note-title">Độ phức tạp</h4>
+<p>Với ghép cặp, luồng nguyên cực đại không vượt quá $\min(|L|,|R|)$ nên Ford–Fulkerson tốn $O\bigl(m\cdot\min(|L|,|R|)\bigr)$; thuật toán chuyên dụng Hopcroft–Karp đạt $O(m\sqrt{n})$ nhưng nằm ngoài phạm vi của sách.</p></div>
+<div class="jumps" data-ex="ex-flow"></div>
+</main>
+<script src="../assets/js/book.js"></script>
+</body>
+</html>

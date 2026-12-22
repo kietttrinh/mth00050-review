@@ -7,47 +7,47 @@ from itertools import count, permutations, combinations
 INF = float('inf')
 sys.setrecursionlimit(10**6)
 
-# ---- 1. Node là KHOÁ của dict, không phải chỉ số mảng -----------------------
-g_int = {1: [2, 3], 2: [4], 3: [4], 4: []}                   # node là số (có thể bắt đầu từ 1)
-g_str = {'s': ['a', 'b'], 'a': ['t'], 'b': ['t'], 't': []}   # node là chuỗi
-g_xy  = {(0, 0): [(0, 1)], (0, 1): [(0, 0)]}                 # node là toạ độ (tuple)
-# Node phải hashable: int, str, tuple, frozenset. List thì KHÔNG (đổi thành tuple).
-# Các dạng input hay gặp trong đề của thầy:
-#   không trọng số : graph[u] = [v, ...]            (mọi đỉnh đều là khoá, kể cả đỉnh không có cạnh ra)
-#   có trọng số    : graph[u] = [(v, w), ...]
-#   danh sách cạnh : vertices = [...], edges = [(u, v, w), ...]
-#   mạng           : capacity[u][v] = sức chứa      (dict lồng dict)
+# ---- 1. A node is a dict KEY, not an array index ------------------------------
+g_int = {1: [2, 3], 2: [4], 3: [4], 4: []}                   # node is a number (may start at 1)
+g_str = {'s': ['a', 'b'], 'a': ['t'], 'b': ['t'], 't': []}   # node is a string
+g_xy  = {(0, 0): [(0, 1)], (0, 1): [(0, 0)]}                 # node is a coordinate (tuple)
+# A node must be hashable: int, str, tuple, frozenset. A list is NOT (convert it to a tuple).
+# Input shapes that appear in practice problems:
+#   unweighted     : graph[u] = [v, ...]            (every vertex is a key, even one with no outgoing edge)
+#   weighted       : graph[u] = [(v, w), ...]
+#   edge list      : vertices = [...], edges = [(u, v, w), ...]
+#   network        : capacity[u][v] = capacity      (nested dict)
 
-# ---- 2. Chuẩn hoá đầu vào: không sửa input, mọi đỉnh đều là khoá ---------------
+# ---- 2. Normalise the input: never mutate it, make every vertex a key -------
 def normalize(graph):
-    adj = {u: list(vs) for u, vs in graph.items()}            # sao chép từng list con
+    adj = {u: list(vs) for u, vs in graph.items()}            # copy every inner list
     for u, vs in graph.items():
         for v in vs:
-            adj.setdefault(v, [])                             # đỉnh chỉ xuất hiện ở vế phải
+            adj.setdefault(v, [])                             # vertex that appears only on the right-hand side
     return adj
 
-def sort_key(x):                                              # sắp xếp được cả khi lẫn int và str
+def sort_key(x):                                              # sortable even when int and str are mixed
     return (type(x).__name__, x)
 
-def vertices_of(edges, extra=()):                             # gom đỉnh từ danh sách cạnh
+def vertices_of(edges, extra=()):                             # collect the vertices from an edge list
     vs = {x for u, v, *_ in edges for x in (u, v)} | set(extra)
     return sorted(vs, key=sort_key)
 
-# ---- 3. Thói quen khi node không phải số --------------------------------------
-dist = {v: INF for v in g_str}            # khởi tạo theo node, KHÔNG theo range(n)
-par  = dict.fromkeys(g_str)               # {v: None}; cha của gốc là None
-if dist['s'] is None: pass                # so sánh với None bằng is; KHÔNG viết "if not dist[v]" vì 0 cũng là falsy
+# ---- 3. Habits for nodes that are not numbers -----------------------------
+dist = {v: INF for v in g_str}            # initialise per node, NOT per range(n)
+par  = dict.fromkeys(g_str)               # {v: None}; the parent of the root is None
+if dist['s'] is None: pass                # compare with None using "is"; do NOT write "if not dist[v]" because 0 is falsy too
 
-pq, tie = [], count()                     # bộ đếm phá hoà: (d, tie, u) không bao giờ phải so sánh hai node
+pq, tie = [], count()                     # tie-breaking counter: (d, tie, u) never compares two nodes
 heapq.heappush(pq, (5, next(tie), 'A')); d, _, u = heapq.heappop(pq)
-q = deque(['s']); u = q.popleft()         # hàng đợi O(1); list.pop(0) tốn O(n)
+q = deque(['s']); u = q.popleft()         # O(1) queue; list.pop(0) costs O(n)
 
-names = list(g_str)                       # cần ma trận hay bitmask? đánh số tạm node -> 0..n-1
-idx   = {v: i for i, v in enumerate(names)}   # names[i] đổi ngược lại thành node
-# mask >> i & 1 : bit i có bật không;   mask | (1 << i) : bật bit i
+names = list(g_str)                       # need a matrix or a bitmask? number the nodes temporarily: node -> 0..n-1
+idx   = {v: i for i, v in enumerate(names)}   # names[i] maps an index back to its node
+# mask >> i & 1 : is bit i set?;   mask | (1 << i) : set bit i
 
-# ---- 4. Đọc input nhanh (khi luyện trên LeetCode, CSES) -------------------------
-# data = sys.stdin.read().split()        # bỏ dấu # khi chạy bằng file script; trong notebook không có stdin
+# ---- 4. Fast input (for practice on online judges) ---------------------------
+# data = sys.stdin.read().split()        # uncomment when run as a script; a notebook has no stdin
 # n, m = int(data[0]), int(data[1])`,
 
 repr: String.raw`def edges_to_adj(vertices, edges, directed=False):         # edges = [(u, v), ...]
@@ -55,24 +55,24 @@ repr: String.raw`def edges_to_adj(vertices, edges, directed=False):         # ed
     for u, v in edges:
         adj[u].append(v)
         if not directed:
-            adj[v].append(u)                                # khuyên u == v: u xuất hiện 2 lần -> bậc +2
+            adj[v].append(u)                                # self-loop u == v: u occurs twice -> degree +2
     return adj
 
-def adj_to_edges(adj, directed=False):                     # đồ thị đơn
+def adj_to_edges(adj, directed=False):                     # simple graph
     seen, edges = set(), []
     for u in adj:
         for v in adj[u]:
-            key = (u, v) if directed else frozenset((u, v))   # frozenset: (u, v) và (v, u) là một cạnh
+            key = (u, v) if directed else frozenset((u, v))   # frozenset: (u, v) and (v, u) are the same edge
             if key not in seen:
                 seen.add(key); edges.append((u, v))
     return edges
 
-def to_matrix(adj):                                        # trả về (names, M); M[i][j] ứng với names[i], names[j]
+def to_matrix(adj):                                        # returns (names, M); M[i][j] corresponds to names[i], names[j]
     names = list(adj); idx = {v: i for i, v in enumerate(names)}
     M = [[0] * len(names) for _ in names]
     for u in adj:
         for v in adj[u]:
-            M[idx[u]][idx[v]] += 1                          # += để đếm cả cạnh song song
+            M[idx[u]][idx[v]] += 1                          # += so that parallel edges are counted
     return names, M
 
 def from_matrix(names, M):
@@ -81,23 +81,23 @@ def from_matrix(names, M):
 
 def degrees(adj, directed=False):
     if not directed:
-        return {v: len(adj[v]) for v in adj}                 # khuyên đã được đếm 2 lần ở trên
+        return {v: len(adj[v]) for v in adj}                 # a self-loop was already counted twice above
     out = {v: len(adj[v]) for v in adj}; inn = dict.fromkeys(adj, 0)
     for u in adj:
         for v in adj[u]: inn[v] += 1
-    return {v: (inn[v], out[v]) for v in adj}                # (bậc vào, bậc ra)
+    return {v: (inn[v], out[v]) for v in adj}                # (in-degree, out-degree)
 
-def handshake_ok(adj):                                     # tổng bậc = 2m (vô hướng)
+def handshake_ok(adj):                                     # sum of degrees = 2m (undirected)
     return sum(len(vs) for vs in adj.values()) % 2 == 0
 
 def mat_mul(A, B):
     n = len(A)
     return [[sum(A[i][k] * B[k][j] for k in range(n)) for j in range(n)] for i in range(n)]
 
-def count_walks(A, k):                                     # A^k[i][j] = số đường đi (walk) độ dài k từ i đến j
+def count_walks(A, k):                                     # A^k[i][j] = number of walks of length k from i to j
     n = len(A)
     R = [[int(i == j) for j in range(n)] for i in range(n)]
-    while k:                                                # lũy thừa nhanh: O(n^3 log k)
+    while k:                                                # fast exponentiation: O(n^3 log k)
         if k & 1: R = mat_mul(R, A)
         A = mat_mul(A, A); k >>= 1
     return R
@@ -115,17 +115,17 @@ def is_bipartite(adj):
     return True`,
 
 bfs: String.raw`def bfs(graph, s):
-    dist = dict.fromkeys(graph); par = dict.fromkeys(graph)    # None = chưa thăm / không có cha
+    dist = dict.fromkeys(graph); par = dict.fromkeys(graph)    # None = not visited / no parent
     dist[s] = 0; q = deque([s])
     while q:
         u = q.popleft()
         for v in graph[u]:
-            if dist[v] is None:                                 # đánh dấu NGAY khi đưa vào hàng đợi
+            if dist[v] is None:                                 # mark as soon as the vertex is enqueued
                 dist[v] = dist[u] + 1; par[v] = u; q.append(v)
     return dist, par
 
-def get_path(par, s, t):                                       # đọc đường đi từ dict cha
-    if t != s and par[t] is None: return None                  # không tới được
+def get_path(par, s, t):                                       # read the path from the parent dict
+    if t != s and par[t] is None: return None                  # unreachable
     p = [t]
     while p[-1] != s: p.append(par[p[-1]])
     return p[::-1]
@@ -136,7 +136,7 @@ def dfs_iter(graph, s):
         u = st.pop()
         if u in seen: continue
         seen.add(u); order.append(u)
-        for v in reversed(graph[u]):                            # reversed: thứ tự thăm giống bản đệ quy
+        for v in reversed(graph[u]):                            # reversed: visiting order matches the recursive version
             if v not in seen: st.append(v)
     return order
 
@@ -145,7 +145,7 @@ def dfs_rec(graph, u, seen, order):
     for v in graph[u]:
         if v not in seen: dfs_rec(graph, v, seen, order)
 
-def components(graph):                                         # đồ thị vô hướng: danh sách các thành phần
+def components(graph):                                         # undirected graph: list of components
     seen, comps = set(), []
     for s in graph:
         if s in seen: continue
@@ -157,7 +157,7 @@ def components(graph):                                         # đồ thị vô
         comps.append(comp)
     return comps
 
-def bfs_grid(g, start):                                        # lưới 2D: node là (hàng, cột)
+def bfs_grid(g, start):                                        # 2D grid: a node is (row, column)
     R, C = len(g), len(g[0]); dist = {start: 0}; q = deque([start])
     while q:
         r, c = q.popleft()
@@ -167,32 +167,32 @@ def bfs_grid(g, start):                                        # lưới 2D: nod
                 dist[nxt] = dist[(r, c)] + 1; q.append(nxt)
     return dist`,
 
-euler: String.raw`def odd_vertices(graph):                                   # đồ thị vô hướng
+euler: String.raw`def odd_vertices(graph):                                   # undirected graph
     return [v for v in graph if len(graph[v]) % 2]
-    # 0 đỉnh lẻ -> có thể có chu trình Euler; 2 đỉnh lẻ -> có thể có đường đi Euler; còn lại -> không có
-    # "có thể": còn phải kiểm tra mọi cạnh nằm trong MỘT thành phần liên thông
+    # 0 odd vertices -> an Euler circuit may exist; 2 odd vertices -> an Euler path may exist; otherwise neither
+    # "may": every edge must also lie in ONE connected component
 
-def _hierholzer(adj, start):                               # lõi: adj bị xoá dần cạnh, KHÔNG kiểm tra bậc
+def _hierholzer(adj, start):                               # core: edges are deleted from adj as it runs; degrees are NOT checked
     stack, path = [start], []
     while stack:
         u = stack[-1]
         if adj[u]:
-            v = adj[u].pop()                                # lấy một cạnh chưa dùng
-            adj[v].remove(u)                                # xoá chiều ngược lại (vô hướng)
+            v = adj[u].pop()                                # take an unused edge
+            adj[v].remove(u)                                # delete the reverse direction (undirected)
             stack.append(v)
         else:
-            path.append(stack.pop())                        # hết cạnh: ghi vào kết quả
+            path.append(stack.pop())                        # no edges left: append to the result
     return path[::-1]
 
-def euler_circuit(graph, start):                           # vô hướng, đơn; trả về [start, ..., start] hoặc None
-    adj = {u: list(vs) for u, vs in graph.items()}          # bản sao: thuật toán XOÁ cạnh
+def euler_circuit(graph, start):                           # undirected, simple; returns [start, ..., start] or None
+    adj = {u: list(vs) for u, vs in graph.items()}          # copy: the algorithm DELETES edges
     m = sum(len(vs) for vs in adj.values()) // 2
     if m == 0: return [start]
-    if odd_vertices(adj): return None                       # có đỉnh bậc lẻ
+    if odd_vertices(adj): return None                       # an odd-degree vertex exists
     path = _hierholzer(adj, start)
-    return path if len(path) == m + 1 else None             # thiếu đỉnh: còn cạnh ở thành phần khác
+    return path if len(path) == m + 1 else None             # missing vertices: edges remain in another component
 
-def euler_path(graph):                                     # đường đi Euler (không cần quay về)
+def euler_path(graph):                                     # Euler path (no need to return)
     adj = {u: list(vs) for u, vs in graph.items()}
     m = sum(len(vs) for vs in adj.values()) // 2
     odd = odd_vertices(adj)
@@ -201,7 +201,7 @@ def euler_path(graph):                                     # đường đi Euler
     path = _hierholzer(adj, start)
     return path if len(path) == m + 1 else None
 
-def euler_circuit_directed(graph, start):                  # có hướng: bậc vào = bậc ra tại mọi đỉnh
+def euler_circuit_directed(graph, start):                  # directed: in-degree = out-degree at every vertex
     adj = {u: list(vs) for u, vs in graph.items()}
     indeg = dict.fromkeys(adj, 0)
     for u in adj:
@@ -211,35 +211,26 @@ def euler_circuit_directed(graph, start):                  # có hướng: bậc
     stack, path = [start], []
     while stack:
         u = stack[-1]
-        if adj[u]: stack.append(adj[u].pop())               # có hướng: không cần xoá chiều ngược
+        if adj[u]: stack.append(adj[u].pop())               # directed: no reverse edge to delete
         else: path.append(stack.pop())
     path.reverse()
     return path if len(path) == m + 1 else None
+`,
 
-def is_bridge(adj_sets, u, v):                             # cho Fleury; adj_sets[u] = set các đỉnh kề, đồ thị đơn
-    adj_sets[u].remove(v); adj_sets[v].remove(u)             # thử bỏ cạnh (u, v)
-    seen, st = {u}, [u]
-    while st:
-        x = st.pop()
-        for y in adj_sets[x]:
-            if y not in seen: seen.add(y); st.append(y)
-    adj_sets[u].add(v); adj_sets[v].add(u)                   # trả cạnh lại
-    return v not in seen                                    # True: (u, v) là cầu -> tránh đi nếu còn lựa chọn khác`,
-
-ham: String.raw`def tsp_brute(V, w):                                       # w[u][v] = chi phí; O((n-1)!)
+ham: String.raw`def tsp_brute(V, w):                                       # w[u][v] = cost; O((n-1)!)
     s, rest = V[0], V[1:]; best = (INF, None)
-    for p in permutations(rest):                            # cố định điểm xuất phát để khỏi đếm vòng quay
+    for p in permutations(rest):                            # fix the start so rotations are not counted
         route = (s,) + p + (s,)
         c = sum(w[a].get(b, INF) for a, b in zip(route, route[1:]))
         if c < best[0]: best = (c, route)
     return best
 
-def held_karp(V, w):                                       # O(2^n * n^2); node bất kỳ nhờ đánh số tạm
+def held_karp(V, w):                                       # O(2^n * n^2); any node type thanks to temporary numbering
     n = len(V); full = 1 << n
     if n == 1: return 0, (V[0], V[0])
     dp = [[INF] * n for _ in range(full)]; prev = [[-1] * n for _ in range(full)]
-    dp[1][0] = 0                                            # mới thăm V[0], đang đứng ở V[0]
-    for mask in range(1, full, 2):                          # chỉ xét mask có bit 0
+    dp[1][0] = 0                                            # only V[0] visited, standing at V[0]
+    for mask in range(1, full, 2):                          # consider only masks containing bit 0
         for u in range(n):
             if not mask >> u & 1 or dp[mask][u] == INF: continue
             for v in range(n):
@@ -252,18 +243,18 @@ def held_karp(V, w):                                       # O(2^n * n^2); node 
         c = dp[full - 1][u] + w[V[u]].get(V[0], INF)
         if c < best: best, last = c, u
     if last == -1: return INF, None
-    seq, mask, u = [], full - 1, last                       # truy vết ngược
+    seq, mask, u = [], full - 1, last                       # trace back
     while u != 0:
         seq.append(V[u]); pu = prev[mask][u]; mask ^= 1 << u; u = pu
     return best, (V[0],) + tuple(reversed(seq)) + (V[0],)
 
-def hamilton_cycle(graph, start):                          # vô hướng, đơn; trả về [start, ..., start] hoặc None
+def hamilton_cycle(graph, start):                          # undirected, simple; returns [start, ..., start] or None
     n = len(graph)
-    if n < 3: return None                                   # chu trình đơn cần >= 3 đỉnh
+    if n < 3: return None                                   # a simple cycle needs >= 3 vertices
     path, used = [start], {start}
     def go(u):
-        if len(path) == n: return start in graph[u]         # đủ đỉnh: phải đóng được về start
-        for v in graph[u]:                                  # (muốn thứ tự từ điển: duyệt sorted(graph[u]))
+        if len(path) == n: return start in graph[u]         # all vertices used: must close back to start
+        for v in graph[u]:                                  # (for lexicographic order: iterate over sorted(graph[u]))
             if v not in used:
                 used.add(v); path.append(v)
                 if go(v): return True
@@ -271,63 +262,63 @@ def hamilton_cycle(graph, start):                          # vô hướng, đơn
         return False
     return path + [start] if go(start) else None
 
-def ore_condition(graph):                                  # điều kiện ĐỦ, không phải điều kiện cần
+def ore_condition(graph):                                  # a SUFFICIENT condition, not a necessary one
     n = len(graph); nb = {v: set(vs) for v, vs in graph.items()}
     return n >= 3 and all(len(nb[u]) + len(nb[v]) >= n
                           for u, v in combinations(graph, 2) if v not in nb[u])`,
 
-dijkstra: String.raw`def dijkstra(graph, s):                                    # graph[u] = [(v, w), ...], mọi w >= 0
+dijkstra: String.raw`def dijkstra(graph, s):                                    # graph[u] = [(v, w), ...], every w >= 0
     dist = {v: INF for v in graph}; par = dict.fromkeys(graph)
     dist[s] = 0; pq, tie = [(0, 0, s)], count(1)
     while pq:
         du, _, u = heapq.heappop(pq)
-        if du > dist[u]: continue                           # bản ghi cũ (lazy deletion)
+        if du > dist[u]: continue                           # stale entry (lazy deletion)
         for v, w in graph[u]:
             if du + w < dist[v]:
                 dist[v] = du + w; par[v] = u
-                heapq.heappush(pq, (dist[v], next(tie), v))  # tie: phá hoà, khỏi so sánh hai node
-    return dist, par                                        # đường đi: get_path(par, s, t)
+                heapq.heappush(pq, (dist[v], next(tie), v))  # tie: tie-breaker, so two nodes are never compared
+    return dist, par                                        # path: get_path(par, s, t)
 
-def dijkstra_table(graph, s):                              # bản O(n^2) khớp bảng của thầy, in từng bước
+def dijkstra_table(graph, s):                              # O(n^2) version matching the lecture table, prints every step
     dist = {v: INF for v in graph}; par = dict.fromkeys(graph)
     fixed, dist[s] = [], 0
     while len(fixed) < len(graph):
         u = min((v for v in graph if v not in fixed), key=lambda v: dist[v])
-        if dist[u] == INF: break                            # phần còn lại không tới được
+        if dist[u] == INF: break                            # the rest is unreachable
         fixed.append(u)
         for v, w in graph[u]:
             if v not in fixed and dist[u] + w < dist[v]:
                 dist[v] = dist[u] + w; par[v] = u
-        print(f'chọn {u!r:>4} (d={dist[u]})   nhãn: ' + ', '.join(f'{v}:{d}' for v, d in dist.items()))
+        print(f'pick {u!r:>4} (d={dist[u]})   labels: ' + ', '.join(f'{v}:{d}' for v, d in dist.items()))
     return dist, par
 
-def to_none(dist):                                         # đổi INF thành None cho đúng đề
+def to_none(dist):                                         # turn INF into None as the statement requires
     return {v: None if d == INF else d for v, d in dist.items()}`,
 
-bf: String.raw`def bellman_ford(vertices, edges, s):                      # edges = [(u, v, w)], w có thể âm
+bf: String.raw`def bellman_ford(vertices, edges, s):                      # edges = [(u, v, w)], w may be negative
     dist = {v: INF for v in vertices}; par = dict.fromkeys(vertices); dist[s] = 0
     for _ in range(len(vertices) - 1):
         changed = False
         for u, v, w in edges:
-            if dist[u] != INF and dist[u] + w < dist[v]:    # kiểm tra INF trước khi cộng
+            if dist[u] != INF and dist[u] + w < dist[v]:    # check INF before adding
                 dist[v] = dist[u] + w; par[v] = u; changed = True
-        if not changed: break                               # dừng sớm: nhanh hơn nhiều trong thực tế
+        if not changed: break                               # early exit: much faster in practice
     neg = any(dist[u] != INF and dist[u] + w < dist[v] for u, v, w in edges)
-    return dist, par, neg                                   # neg=True: có chu trình âm đến được từ s`,
+    return dist, par, neg                                   # neg=True: a negative cycle is reachable from s`,
 
-fw: String.raw`def floyd_warshall(vertices, edges):                       # mọi cặp; w có thể âm
+fw: String.raw`def floyd_warshall(vertices, edges):                       # all pairs; w may be negative
     V = list(vertices)
     d = {u: {v: INF for v in V} for u in V}; nxt = {u: dict.fromkeys(V) for u in V}
     for u in V: d[u][u] = 0
     for u, v, w in edges:
-        if w < d[u][v]: d[u][v] = w; nxt[u][v] = v           # cạnh song song: giữ cạnh nhẹ nhất
-    for k in V:                                             # k PHẢI là vòng ngoài cùng
+        if w < d[u][v]: d[u][v] = w; nxt[u][v] = v           # parallel edges: keep the lightest one
+    for k in V:                                             # k MUST be the outermost loop
         for i in V:
-            if d[i][k] == INF: continue                     # cắt tỉa
+            if d[i][k] == INF: continue                     # pruning
             for j in V:
                 if d[i][k] + d[k][j] < d[i][j]:
                     d[i][j] = d[i][k] + d[k][j]; nxt[i][j] = nxt[i][k]
-    neg = any(d[v][v] < 0 for v in V)                       # d[v][v] < 0: v nằm trên chu trình âm
+    neg = any(d[v][v] < 0 for v in V)                       # d[v][v] < 0: v lies on a negative cycle
     return d, nxt, neg
 
 def fw_path(nxt, u, v):
@@ -337,7 +328,7 @@ def fw_path(nxt, u, v):
     return p`,
 
 bst: String.raw`class Node:
-    def __init__(self, key): self.key = key; self.left = self.right = None   # key: số, chuỗi... so sánh được
+    def __init__(self, key): self.key = key; self.left = self.right = None   # key: number, string, ... anything comparable
 
 def insert(r, k):
     if r is None: return Node(k)
@@ -354,10 +345,10 @@ def delete(r, k):
     if k < r.key: r.left = delete(r.left, k)
     elif k > r.key: r.right = delete(r.right, k)
     else:
-        if r.left is None: return r.right                   # 0 hoặc 1 con
+        if r.left is None: return r.right                   # 0 or 1 child
         if r.right is None: return r.left
         m = r.right
-        while m.left: m = m.left                            # 2 con: lấy nút nhỏ nhất bên phải thay vào
+        while m.left: m = m.left                            # 2 children: replace with the smallest node of the right subtree
         r.key = m.key; r.right = delete(r.right, m.key)
     return r
 
@@ -365,7 +356,7 @@ def preorder(r):  return [r.key] + preorder(r.left) + preorder(r.right) if r els
 def inorder(r):   return inorder(r.left) + [r.key] + inorder(r.right) if r else []
 def postorder(r): return postorder(r.left) + postorder(r.right) + [r.key] if r else []
 
-def inorder_iter(r):                                       # bản lặp, dùng ngăn xếp
+def inorder_iter(r):                                       # iterative version using a stack
     res, st = [], []
     while r or st:
         while r: st.append(r); r = r.left
@@ -380,15 +371,15 @@ def levelorder(r):
         if x.right: q.append(x.right)
     return res
 
-def height(r): return -1 if r is None else 1 + max(height(r.left), height(r.right))   # đo bằng số cạnh
+def height(r): return -1 if r is None else 1 + max(height(r.left), height(r.right))   # measured in edges
 
-def is_bst(r, lo=None, hi=None):                           # kiểm tra theo KHOẢNG, không chỉ so với hai con
+def is_bst(r, lo=None, hi=None):                           # check against a RANGE, not only against the two children
     if r is None: return True
     if lo is not None and r.key <= lo: return False
     if hi is not None and r.key >= hi: return False
     return is_bst(r.left, lo, r.key) and is_bst(r.right, r.key, hi)
 
-def build_from_pre_in(pre, ino):                           # pre cho gốc, in chia trái/phải
+def build_from_pre_in(pre, ino):                           # pre-order gives the root, in-order splits left/right
     pos = {k: i for i, k in enumerate(ino)}; it = iter(pre)
     def go(l, r):
         if l > r: return None
@@ -397,19 +388,19 @@ def build_from_pre_in(pre, ino):                           # pre cho gốc, in c
         return node
     return go(0, len(ino) - 1)`,
 
-heap: String.raw`class MaxHeap:                                             # mảng đánh số từ 1: con của i là 2i, 2i+1; cha là i//2
+heap: String.raw`class MaxHeap:                                             # 1-indexed array: children of i are 2i and 2i+1; the parent is i//2
     def __init__(self): self.a = [None]
     def push(self, x):
         a = self.a; a.append(x); i = len(a) - 1
-        while i > 1 and a[i // 2] < a[i]:                   # đẩy lên
+        while i > 1 and a[i // 2] < a[i]:                   # sift up
             a[i // 2], a[i] = a[i], a[i // 2]; i //= 2
     def pop(self):
         a = self.a; top = a[1]; last = a.pop()
         if len(a) > 1:
-            a[1] = last; sift_down(a, 1, len(a) - 1)         # đưa phần tử cuối lên gốc rồi đẩy xuống
+            a[1] = last; sift_down(a, 1, len(a) - 1)         # move the last element to the root, then sift down
         return top
 
-def sift_down(a, i, n):                                    # a đánh số từ 1, n = số phần tử
+def sift_down(a, i, n):                                    # a is 1-indexed, n = number of elements
     while True:
         l, r, big = 2 * i, 2 * i + 1, i
         if l <= n and a[l] > a[big]: big = l
@@ -417,24 +408,24 @@ def sift_down(a, i, n):                                    # a đánh số từ 
         if big == i: return
         a[i], a[big] = a[big], a[i]; i = big
 
-def build_heap(items):                                     # O(n), không phải O(n log n)
+def build_heap(items):                                     # O(n), not O(n log n)
     a = [None] + list(items); n = len(a) - 1
     for i in range(n // 2, 0, -1): sift_down(a, i, n)
     return a[1:]
 
-# Dùng thư viện: heapq.heapify(a) là min-heap O(n); max-heap thì đảo dấu.
-# Phần tử không so sánh được (node, dict...): đẩy (ưu_tiên, next(tie), phần_tử) với tie = count().`,
+# Library: heapq.heapify(a) builds a min-heap in O(n); negate the keys for a max-heap.
+# Elements that cannot be compared (nodes, dicts, ...): push (priority, next(tie), item) with tie = count().`,
 
-mst: String.raw`class DSU:                                                 # phần tử bất kỳ (hashable)
+mst: String.raw`class DSU:                                                 # any hashable element
     def __init__(self, items):
         self.p = {x: x for x in items}; self.r = dict.fromkeys(items, 0)
     def find(self, x):
         while self.p[x] != x:
-            self.p[x] = self.p[self.p[x]]; x = self.p[x]     # nén đường đi
+            self.p[x] = self.p[self.p[x]]; x = self.p[x]     # path compression
         return x
     def union(self, a, b):
         a, b = self.find(a), self.find(b)
-        if a == b: return False                             # cùng thành phần: thêm cạnh sẽ tạo chu trình
+        if a == b: return False                             # same component: adding the edge would create a cycle
         if self.r[a] < self.r[b]: a, b = b, a
         self.p[b] = a
         if self.r[a] == self.r[b]: self.r[a] += 1
@@ -442,13 +433,13 @@ mst: String.raw`class DSU:                                                 # ph�
 
 def kruskal(vertices, edges):                              # edges = [(u, v, w)]
     dsu = DSU(vertices); tree, total = [], 0
-    for u, v, w in sorted(edges, key=lambda e: e[2]):        # sort theo w; muốn tie-break khác thì đổi key
+    for u, v, w in sorted(edges, key=lambda e: e[2]):        # sort by w; change the key for a different tie-break
         if dsu.union(u, v):
             tree.append((u, v, w)); total += w
             if len(tree) == len(vertices) - 1: break
-    return total, tree                                      # len(tree) < n - 1: đồ thị không liên thông
+    return total, tree                                      # len(tree) < n - 1: the graph is disconnected
 
-def prim(graph, s):                                        # graph[u] = [(v, w), ...] (vô hướng: mỗi cạnh ghi 2 lần)
+def prim(graph, s):                                        # graph[u] = [(v, w), ...] (undirected: every edge is listed twice)
     seen, tree, total = set(), [], 0
     pq, tie = [(0, 0, s, None)], count(1)
     while pq and len(seen) < len(graph):
@@ -460,44 +451,202 @@ def prim(graph, s):                                        # graph[u] = [(v, w),
             if v not in seen: heapq.heappush(pq, (wv, next(tie), v, u))
     return total, tree`,
 
-flow: String.raw`def max_flow(capacity, s, t, bfs=True):                    # capacity[u][v] = sức chứa; node bất kỳ
-    res = {u: dict(vs) for u, vs in capacity.items()}       # đồ thị thặng dư = bản sao sức chứa
+flow: String.raw`def max_flow(capacity, s, t, bfs=True):                    # capacity[u][v] = capacity; any node type
+    res = {u: dict(vs) for u, vs in capacity.items()}       # residual graph = copy of the capacities
     res.setdefault(s, {}); res.setdefault(t, {})
     for u in capacity:
         for v in capacity[u]:
-            res.setdefault(v, {}).setdefault(u, 0)          # cung ngược với sức chứa 0 nếu chưa có
+            res.setdefault(v, {}).setdefault(u, 0)          # reverse arc with capacity 0 if absent
     flow = 0
     while True:
         par = {s: None}; frontier = deque([s])
         while frontier and t not in par:
-            u = frontier.popleft() if bfs else frontier.pop()   # BFS: Edmonds–Karp; ngăn xếp: kiểu Ford–Fulkerson
+            u = frontier.popleft() if bfs else frontier.pop()   # BFS: Edmonds–Karp; stack: Ford–Fulkerson style
             for v, r in res[u].items():
                 if r > 0 and v not in par:
                     par[v] = u; frontier.append(v)
-        if t not in par: break                              # không còn đường tăng luồng
+        if t not in par: break                              # no augmenting path left
         b, v = INF, t
-        while v != s: b = min(b, res[par[v]][v]); v = par[v]    # nút cổ chai
+        while v != s: b = min(b, res[par[v]][v]); v = par[v]    # bottleneck
         v = t
         while v != s:
-            u = par[v]; res[u][v] -= b; res[v][u] += b; v = u    # giảm cung thuận, tăng cung ngược
+            u = par[v]; res[u][v] -= b; res[v][u] += b; v = u    # decrease the forward arc, increase the reverse arc
         flow += b
     return flow, res
 
-def min_cut(capacity, res, s):                             # sau khi max_flow chạy xong
+def min_cut(capacity, res, s):                             # after max_flow has finished
     S, st = {s}, [s]
-    while st:                                               # các đỉnh còn tới được từ s trong đồ thị thặng dư
+    while st:                                               # vertices still reachable from s in the residual graph
         u = st.pop()
         for v, r in res[u].items():
             if r > 0 and v not in S: S.add(v); st.append(v)
     cut = [(u, v) for u in S for v in capacity.get(u, {}) if v not in S]
-    return S, cut                                           # tổng sức chứa các cung trong cut = luồng cực đại
+    return S, cut                                           # total capacity of the arcs in the cut = maximum flow
 
-def max_matching(left, right, edges):                      # ghép cặp cực đại trên đồ thị hai phía
+def max_matching(left, right, edges):                      # maximum matching on a bipartite graph
     cap = {'S': {u: 1 for u in left}, 'T': {}}
     for u in left: cap[u] = {}
     for v in right: cap[v] = {'T': 1}
     for u, v in edges: cap[u][v] = 1
-    return max_flow(cap, 'S', 'T')[0]                       # (node 'S', 'T' không được trùng tên với đỉnh có sẵn)`
+    return max_flow(cap, 'S', 'T')[0]                       # (the nodes 'S' and 'T' must not clash with existing vertices)`,
+special: String.raw`def two_coloring(adj):                                     # {v: 0/1} if bipartite, otherwise None
+    color = {}
+    for s in adj:
+        if s in color: continue
+        color[s] = 0; q = deque([s])
+        while q:
+            u = q.popleft()
+            for v in adj[u]:
+                if v not in color: color[v] = color[u] ^ 1; q.append(v)
+                elif color[v] == color[u]: return None          # edge between two vertices of the same colour: an odd cycle exists
+    return color
+
+def is_complete(adj):                                      # K_n: simple graph, every pair of vertices is adjacent
+    n = len(adj)
+    return all(v not in adj[v] and len(adj[v]) == len(set(adj[v])) == n - 1 for v in adj)
+
+def is_cycle_graph(adj):                                   # C_n: n >= 3, connected, every vertex has degree 2
+    if len(adj) < 3 or any(len(adj[v]) != 2 for v in adj): return False
+    s = next(iter(adj)); seen, st = {s}, [s]
+    while st:
+        u = st.pop()
+        for v in adj[u]:
+            if v not in seen: seen.add(v); st.append(v)
+    return len(seen) == len(adj)                            # without this check several disjoint cycles would also pass
+
+def is_complete_bipartite(adj):                            # K_{p,q}: bipartite and every cross pair is adjacent
+    color = two_coloring(adj)
+    if color is None: return False
+    A = {v for v in adj if color[v] == 0}; B = set(adj) - A
+    return bool(A) and bool(B) and all(set(adj[v]) == (B if v in A else A) for v in adj)
+
+def count_components(vertices, edges, skip=None):          # skip = index of the edge to ignore
+    parent = {v: v for v in vertices}
+    def find(x):
+        while parent[x] != x:
+            parent[x] = parent[parent[x]]; x = parent[x]
+        return x
+    comps = len(parent)
+    for i, (u, v) in enumerate(edges):
+        if i == skip: continue
+        ru, rv = find(u), find(v)
+        if ru != rv: parent[ru] = rv; comps -= 1
+    return comps
+
+def find_bridges(vertices, edges):                         # bridge: removing it increases the number of components. O(m(n+m))
+    base = count_components(vertices, edges)
+    return [e for i, e in enumerate(edges) if count_components(vertices, edges, skip=i) > base]
+
+def find_cut_vertices(vertices, edges):                    # cut vertex: removing it (and its edges) increases the number of components
+    base, cuts = count_components(vertices, edges), []
+    for x in vertices:
+        rest = [v for v in vertices if v != x]
+        sub = [(u, v) for u, v in edges if x != u and x != v]
+        if count_components(rest, sub) > base: cuts.append(x)
+    return cuts
+`,
+euler_check: String.raw`def euler_kind(graph):                                     # undirected: 'circuit', 'path' or None
+    live = [v for v in graph if graph[v]]                   # vertices with at least one edge (isolated vertices are ignored)
+    if not live: return 'circuit'
+    seen, st = {live[0]}, [live[0]]
+    while st:                                               # all vertices with edges must lie in one component
+        u = st.pop()
+        for v in graph[u]:
+            if v not in seen: seen.add(v); st.append(v)
+    if any(v not in seen for v in live): return None
+    odd = sum(len(graph[v]) % 2 for v in graph)             # a self-loop already counts 2 in len(graph[v])
+    return 'circuit' if odd == 0 else 'path' if odd == 2 else None
+
+def euler_kind_directed(graph):                            # directed: check d+ - d-, weak connectivity
+    out = {v: len(graph[v]) for v in graph}; inn = dict.fromkeys(graph, 0)
+    und = {v: set() for v in graph}
+    for u in graph:
+        for v in graph[u]: inn[v] += 1; und[u].add(v); und[v].add(u)
+    live = [v for v in graph if out[v] or inn[v]]
+    if live:
+        seen, st = {live[0]}, [live[0]]
+        while st:
+            u = st.pop()
+            for v in und[u]:
+                if v not in seen: seen.add(v); st.append(v)
+        if any(v not in seen for v in live): return None
+    diff = sorted(d for d in (out[v] - inn[v] for v in graph) if d)
+    return 'circuit' if not diff else 'path' if diff == [-1, 1] else None
+`,
+fleury: String.raw`def fleury(vertices, edges, start=None):                   # edges = [(u, v), ...]; parallel edges and self-loops are allowed
+    inc = {v: [] for v in vertices}                          # inc[v]: indices of the unused edges at v
+    for i, (u, v) in enumerate(edges):
+        inc[u].append(i); inc[v].append(i)                   # a self-loop is stored twice (degree 2)
+    odd = [v for v in vertices if len(inc[v]) % 2]
+    if len(odd) not in (0, 2): return None                   # violates the Euler theorem
+    if start is None:
+        start = odd[0] if odd else next((v for v in vertices if inc[v]), next(iter(vertices)))
+    elif odd and start not in odd:
+        return None                                          # an open path must start at an odd-degree vertex
+
+    used = [False] * len(edges)
+    def other(i, u):                                         # the other endpoint of edge i
+        a, b = edges[i]
+        return b if a == u else a
+    def reachable(src, banned):                              # vertices reachable through unused edges, ignoring the banned edge
+        seen, st = {src}, [src]
+        while st:
+            x = st.pop()
+            for i in inc[x]:
+                if not used[i] and i != banned and other(i, x) not in seen:
+                    seen.add(other(i, x)); st.append(other(i, x))
+        return seen
+    def is_bridge(i, u):                                     # does removing edge i disconnect u from the other endpoint?
+        return other(i, u) not in reachable(u, i)
+
+    walk, u = [start], start
+    for _ in range(len(edges)):
+        free = [i for i in inc[u] if not used[i]]
+        if not free: return None                             # stuck: edges remain but in another component (disconnected)
+        pick = free[0] if len(free) == 1 else next((i for i in free if not is_bridge(i, u)), free[0])
+        used[pick] = True
+        u = other(pick, u); walk.append(u)
+    return walk
+`,
+dsu: String.raw`class DSU:                                                 # any hashable element
+    def __init__(self, items):
+        self.parent = {x: x for x in items}                  # initially every element is its own set
+        self.rank = dict.fromkeys(items, 0)                  # upper bound on the tree height
+
+    def find(self, x):                                       # representative (root) of the set containing x
+        while self.parent[x] != x:
+            self.parent[x] = self.parent[self.parent[x]]     # path compression: skip to the grandparent
+            x = self.parent[x]
+        return x
+
+    def union(self, a, b):                                   # True if merged, False if already in the same set
+        a, b = self.find(a), self.find(b)
+        if a == b: return False
+        if self.rank[a] < self.rank[b]: a, b = b, a          # attach the shorter tree under the taller one
+        self.parent[b] = a
+        if self.rank[a] == self.rank[b]: self.rank[a] += 1
+        return True
+`,
+kruskal: String.raw`def kruskal(vertices, edges):                              # edges = [(u, v, w)]
+    dsu = DSU(vertices); tree, total = [], 0
+    for u, v, w in sorted(edges, key=lambda e: e[2]):        # sort by w; change the key for a different tie-break
+        if dsu.union(u, v):
+            tree.append((u, v, w)); total += w
+            if len(tree) == len(vertices) - 1: break
+    return total, tree                                      # len(tree) < n - 1: the graph is disconnected
+`,
+prim: String.raw`def prim(graph, s):                                        # graph[u] = [(v, w), ...] (undirected: every edge is listed twice)
+    seen, tree, total = set(), [], 0
+    pq, tie = [(0, 0, s, None)], count(1)
+    while pq and len(seen) < len(graph):
+        w, _, u, p = heapq.heappop(pq)
+        if u in seen: continue
+        seen.add(u); total += w
+        if p is not None: tree.append((p, u, w))
+        for v, wv in graph[u]:
+            if v not in seen: heapq.heappush(pq, (wv, next(tie), v, u))
+    return total, tree
+`,
 };
 
 /* ---------- Exercise banks ---------- */
@@ -544,7 +693,7 @@ const EX = [
   cs(1666,'CSES Building Roads','Đếm thành phần, nối thành cây','TB','Số cạnh cần thêm = số thành phần - 1.'),
   cs(1669,'CSES Round Trip','Tìm chu trình vô hướng','TB','DFS, nhớ cha để không đi ngược.'),
   me('Viết BFS trả về mọi đường ngắn nhất (đếm số đường ngắn nhất từ s đến mỗi đỉnh).','Cải thiện BFS','TB','cnt[v] += cnt[u] khi dist[v] == dist[u]+1.'),
-  me('Trace BFS và DFS trên đồ thị 10 đỉnh ở trên bằng tay, rồi so với bộ minh họa.','Trace tay','Dễ','Đề thi hay hỏi "thứ tự thăm" với quy ước kề theo thứ tự chữ cái.')
+  me('Trace BFS và DFS trên đồ thị 10 đỉnh ở trên bằng tay, rồi so với bộ minh họa.','Trace tay','Dễ','Bài hay hỏi "thứ tự thăm" với quy ước kề theo thứ tự chữ cái.')
  ]},
 {id:'ex-euler',sec:'s-euler',title:'Euler',
  pats:['Kiểm tra điều kiện tồn tại bằng bậc (vô hướng) hoặc d+ và d- (có hướng) cộng liên thông.','In ra chu trình hoặc đường đi Euler (Hierholzer).','Euler có thứ tự từ điển nhỏ nhất.','Mô hình hóa: ghép mảnh domino, dãy de Bruijn, vé máy bay thành đồ thị rồi tìm đường Euler.'],
@@ -556,8 +705,9 @@ const EX = [
   lc(332,'Reconstruct Itinerary','reconstruct-itinerary','Hierholzer có thứ tự từ điển','TB','Bài quan trọng nhất của mục này.'),
   lc(2097,'Valid Arrangement of Pairs','valid-arrangement-of-pairs','Đường đi Euler có hướng','Khó','Chọn đỉnh bắt đầu có out - in = 1.'),
   lc(753,'Cracking the Safe','cracking-the-safe','Dãy de Bruijn','Khó','Cùng ý với CSES De Bruijn.'),
-  me('Cho ví dụ 9 cạnh của thầy (AB, BC, CA, CD, CH, DG, GH, DH, DH). Trace Fleury từ C và Hierholzer từ C, so hai kết quả.','Trace tay','TB','Fleury phải tránh cầu CH khi còn lựa chọn khác.'),
+  me('Cho đồ thị 9 cạnh ở chương Euler (AB, BC, CA, CD, CH, DG, GH, DH, DH). Trace Fleury từ C và Hierholzer từ C, so hai kết quả.','Trace tay','TB','Fleury phải tránh cầu CH khi còn lựa chọn khác.'),
   me('Viết hàm euler_type(n, edges) trả về "circuit", "path" hoặc "none", xử lý cả đỉnh cô lập.','Cài đặt kiểm tra','TB','Bậc chẵn/lẻ cộng liên thông trên các đỉnh có cạnh.'),
+  me('Cài Fleury cho đa đồ thị bằng chỉ số cạnh; kiểm tra kết quả bằng cách so với Hierholzer trên 100 đồ thị ngẫu nhiên có điều kiện Euler.','Cài đặt, kiểm thử','Khó','Dùng danh sách cạnh, mỗi cạnh một chỉ số; cầu kiểm tra bằng DFS.'),
   me('Ước lượng số phép tính Fleury và Hierholzer với |V| = 1000, đồ thị đầy đủ.','Độ phức tạp','Dễ','m = 499500; m^2 so với m.')
  ]},
 {id:'ex-ham',sec:'s-ham',title:'Hamilton và TSP',
@@ -711,10 +861,12 @@ const SITES = [
 ];
 
 const PLAN = [
- ['1','Python toolkit, biểu diễn đồ thị, BFS/DFS','Viết BFS, DFS, đếm thành phần không nhìn mẫu; chạy bộ phòng thí nghiệm đồ thị.','ex-repr, ex-bfs'],
- ['2','Dijkstra, Bellman–Ford, Floyd–Warshall','Trace tay bảng Dijkstra 10 đỉnh và khớp với code; làm LC 743, 1631, 787, 1334.','ex-dijkstra, ex-bf, ex-fw'],
- ['3','Cây, BST, heap, MST, Union–Find','Tự cài DSU, Kruskal, Prim, BST insert/delete, MaxHeap; LC 1584, 98, 450, 215.','ex-tree, ex-heap, ex-mst'],
- ['4','Euler, Hamilton và TSP','Viết Hierholzer; LC 332; Held–Karp trên n = 4 rồi n = 10.','ex-euler, ex-ham'],
- ['5','Mạng và luồng cực đại','Viết Edmonds–Karp, in lát cắt; CSES Download Speed và Police Chase.','ex-flow'],
- ['6','Tổng hợp lý thuyết và thi thử','Viết lại các chứng minh, thuộc bảng độ phức tạp, làm đề cũ có bấm giờ.','ex-theory']
+ ['1','Biểu diễn đồ thị, BFS và DFS','Viết BFS, DFS, đếm thành phần liên thông và truy vết đường đi mà không xem mẫu; chạy bộ thực nghiệm đồ thị.','ex-repr, ex-bfs'],
+ ['2','Dijkstra','Trace tay bảng Dijkstra 10 đỉnh và khớp với mã; cài bản heap và bản $O(n^2)$; LC 743, 1631.','ex-dijkstra'],
+ ['3','MST: Union–Find, Kruskal, Prim','Tự cài DSU, Kruskal và Prim rồi kiểm tra hai hàm cho cùng tổng; LC 1584, 684.','ex-mst'],
+ ['4','Euler: Hierholzer và Fleury','Viết Hierholzer và Fleury, kiểm tra điều kiện trước khi chạy; LC 332; trace ví dụ 9 cạnh bằng tay.','ex-euler'],
+ ['5','Luồng: Ford–Fulkerson và Edmonds–Karp','Viết max_flow dùng chung hai thuật toán, in lát cắt cực tiểu; CSES Download Speed và Police Chase.','ex-flow'],
+ ['6','Bellman–Ford, Floyd–Warshall, Hamilton và TSP','Hiểu chu trình âm; cài Floyd–Warshall có truy vết; Held–Karp với $n=4$ rồi $n=10$.','ex-bf, ex-fw, ex-ham'],
+ ['7','Cây nhị phân, BST và heap','Ba phép duyệt, chèn và xóa BST, MaxHeap tự cài; LC 98, 450, 215.','ex-tree, ex-heap'],
+ ['8','Tổng hợp','Viết lại các chứng minh, thuộc bảng độ phức tạp, làm lại câu trắc nghiệm sai và các bài cài đặt có bấm giờ.','ex-theory']
 ];

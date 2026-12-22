@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Heap - Ôn tập đồ thị MTH50</title>
+<script>(function(){var h=document.documentElement,t;try{t=localStorage.getItem('mth50-theme')||'default_theme';}catch(e){t='default_theme';}if(t==='default_theme')t=matchMedia('(prefers-color-scheme: dark)').matches?'navy':'light';h.className=t+' js';})();</script>
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/variables.css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/general.css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/chrome.css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/print.css" media="print">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/fonts.css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/highlight.css" id="highlight-css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/tomorrow-night.css" id="tomorrow-night-css" disabled>
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/ayu-highlight.css" id="ayu-highlight-css" disabled>
+<link rel="stylesheet" href="../assets/vendor/rust-book/ferris.css">
+<link rel="stylesheet" href="../assets/vendor/rust-book/listing.css">
+<link rel="stylesheet" href="../assets/vendor/rust-book/caption.css">
+<link rel="stylesheet" href="../assets/vendor/rust-book/semantic-notes.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<link rel="stylesheet" href="../assets/css/site.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+<script defer src="../assets/vendor/highlightjs/highlight.js"></script>
+<script defer src="../assets/js/content.js"></script>
+<script defer src="../assets/js/quiz-data.js"></script>
+<script defer src="../assets/js/trace-data.js"></script>
+<script defer src="../assets/js/trace.js"></script>
+<script defer src="../assets/js/quiz.js"></script>
+<script defer src="../assets/js/app.js"></script>
+</head>
+<body>
+<main>
+<h1>Heap</h1>
+
+<h2>Định nghĩa</h2>
+<p>Một <b>max-heap</b> là cây nhị phân <b>đủ</b> (complete) mà hoặc rỗng, hoặc thỏa hai điều kiện:</p>
+<ul>
+  <li>giá trị ở gốc lớn hơn hoặc bằng giá trị của các con;</li>
+  <li>hai cây con của gốc cũng là max-heap.</li>
+</ul>
+<p>Min-heap định nghĩa tương tự với gốc là giá trị nhỏ nhất. Vì là cây đủ nên heap được lưu gọn trong một mảng đánh số từ $1$: con của nút $i$ là $2i$ và $2i+1$, cha của nút $i$ là $\lfloor i/2\rfloor$. Gốc là giá trị lớn nhất nên đọc max tốn $O(1)$.</p>
+<div class="note"><h4 class="note-title">Heap không phải BST</h4>
+<p>Heap không sắp thứ tự giữa con trái và con phải, nên in-order của heap không tăng dần; không được nhầm heap với cây tìm kiếm nhị phân.</p></div>
+
+<h2>Lấy phần tử lớn nhất (pop)</h2>
+<div class="note pseudo"><h4 class="note-title">Pop$()$ trên max-heap</h4>
+<ol>
+<li>$\max\leftarrow$ giá trị ở gốc.</li>
+<li>Đưa phần tử cuối mảng lên gốc và xóa vị trí cuối.</li>
+<li>Heapify từ gốc: chừng nào giá trị còn nhỏ hơn con lớn nhất của nó thì đổi chỗ với con lớn nhất đó.</li>
+<li>Trả về $\max$.</li>
+</ol></div>
+<div class="note"><h4 class="note-title">Chưa xác nhận</h4>
+<p>Bảng ghi “swap the new value to the root” nhưng không nói rõ phần tử nào được đưa lên gốc. Cách hiểu trên (phần tử cuối mảng, tức lá phải nhất ở mức cuối) là cách chuẩn, nhưng chi tiết này nên được hỏi lại giảng viên nếu có trong đề.</p></div>
+<p><b>Ví dụ.</b> Heap có mảng $[9,7,8,3,5,6]$. Pop lấy $9$ và đưa $6$ lên gốc, được $[6,7,8,3,5]$. Số $6$ đổi chỗ với con lớn hơn là $8$, được $[8,7,6,3,5]$, và dừng vì $6$ không còn con.</p>
+<figure class="fig trace" id="figure-6-4" data-trace="heap"><figcaption><span class="caption"><a class="caption-label" href="#figure-6-4">Hình 6-4</a>: Theo dõi <code>sift_down</code> sau một lần <code>pop</code></span></figcaption></figure>
+
+<h2>Phân tích</h2>
+<div class="note"><h4 class="note-title">Độ phức tạp</h4>
+<ul>
+<li><b>Push và pop</b>: đi dọc một nhánh, tối đa bằng chiều cao $\approx\log_2n$ lần đổi chỗ, nên $O(\log n)$.</li>
+<li><b>Dựng heap</b> từ một mảng bằng cách đẩy xuống lần lượt từ nút $\lfloor n/2\rfloor$ về nút $1$ chỉ tốn $O(n)$: một nút ở độ cao $h$ đi xuống tối đa $h$ bước và có không quá $\lceil n/2^{h+1}\rceil$ nút như vậy, nên tổng chi phí là $\sum_{h\ge0}\dfrac{n}{2^{h+1}}\,h=O(n)$. Đẩy từng phần tử vào heap rỗng thì tốn $O(n\log n)$.</li>
+</ul></div>
+
+<h2>Cài đặt</h2>
+<figure class="listing" id="listing-6-2"><pre><code data-code="heap"></code></pre><figcaption><span class="caption"><a class="caption-label" href="#listing-6-2">Đoạn mã 6-2</a>: Max-heap tự cài đặt và build_heap</span></figcaption></figure>
+<div class="note"><h4 class="note-title">So với thư viện</h4>
+<p>Thư viện <code>heapq</code> của Python chỉ cài đặt min-heap trên <code>list</code> đánh số từ $0$ (con của $i$ là $2i+1$ và $2i+2$). Để có max-heap, đẩy các giá trị đã đổi dấu; trong Dijkstra và Prim, khóa là cặp (khoảng cách, đỉnh) nên không cần đổi dấu.</p></div>
+<div class="jumps" data-ex="ex-heap"></div>
+</main>
+<script src="../assets/js/book.js"></script>
+</body>
+</html>

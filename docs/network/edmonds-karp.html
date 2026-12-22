@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Edmonds–Karp - Ôn tập đồ thị MTH50</title>
+<script>(function(){var h=document.documentElement,t;try{t=localStorage.getItem('mth50-theme')||'default_theme';}catch(e){t='default_theme';}if(t==='default_theme')t=matchMedia('(prefers-color-scheme: dark)').matches?'navy':'light';h.className=t+' js';})();</script>
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/variables.css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/general.css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/chrome.css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/print.css" media="print">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/fonts.css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/highlight.css" id="highlight-css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/tomorrow-night.css" id="tomorrow-night-css" disabled>
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/ayu-highlight.css" id="ayu-highlight-css" disabled>
+<link rel="stylesheet" href="../assets/vendor/rust-book/ferris.css">
+<link rel="stylesheet" href="../assets/vendor/rust-book/listing.css">
+<link rel="stylesheet" href="../assets/vendor/rust-book/caption.css">
+<link rel="stylesheet" href="../assets/vendor/rust-book/semantic-notes.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<link rel="stylesheet" href="../assets/css/site.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+<script defer src="../assets/vendor/highlightjs/highlight.js"></script>
+<script defer src="../assets/js/content.js"></script>
+<script defer src="../assets/js/quiz-data.js"></script>
+<script defer src="../assets/js/trace-data.js"></script>
+<script defer src="../assets/js/trace.js"></script>
+<script defer src="../assets/js/quiz.js"></script>
+<script defer src="../assets/js/app.js"></script>
+</head>
+<body>
+<main>
+<h1>Edmonds–Karp</h1>
+
+<h2>Thuật toán</h2>
+<p>Edmonds–Karp là Ford–Fulkerson với một ràng buộc duy nhất: đường tăng luồng được tìm bằng <b>BFS</b>, do đó luôn là đường có <b>ít cung nhất</b> trong đồ thị thặng dư. Ràng buộc này đủ để thời gian chạy không còn phụ thuộc vào giá trị của sức chứa.</p>
+<div class="note pseudo"><h4 class="note-title">Edmonds–Karp$(G,s,t)$</h4>
+<ol>
+<li>Khởi tạo $G_f$ và $\text{flow}\leftarrow0$.</li>
+<li>Dùng BFS từ $s$ trên các cung có $c_f>0$, lưu cha của mỗi đỉnh. Nếu không tới được $t$, dừng.</li>
+<li>Truy vết ngược từ $t$ để lấy đường $P$ và tính $b=\min_{(u,v)\in P}c_f(u,v)$.</li>
+<li>Cập nhật $c_f(u,v)\leftarrow c_f(u,v)-b$ và $c_f(v,u)\leftarrow c_f(v,u)+b$ trên $P$; $\text{flow}\leftarrow\text{flow}+b$.</li>
+<li>Quay lại bước 2.</li>
+</ol></div>
+<figure class="fig trace" id="figure-8-2" data-trace="ek"><figcaption><span class="caption"><a class="caption-label" href="#figure-8-2">Hình 8-2</a>: Theo dõi <code>max_flow</code> với BFS (Edmonds–Karp)</span></figcaption></figure>
+
+<h2>Phân tích</h2>
+<div class="note"><h4 class="note-title">Độ phức tạp $O(nm^{2})$</h4>
+<p>Gọi $\delta_f(v)$ là khoảng cách (số cung) từ $s$ đến $v$ trong $G_f$. Hai sự kiện làm nên kết quả:</p>
+<ol>
+<li>Khoảng cách $\delta_f(v)$ không bao giờ giảm qua các lần tăng luồng.</li>
+<li>Trong mỗi lần tăng luồng có ít nhất một cung <b>tới hạn</b> (cung có $c_f=b$, bị bão hòa). Một cung $(u,v)$ chỉ có thể trở thành tới hạn lại sau khi $\delta_f(u)$ tăng thêm ít nhất $2$. Vì $\delta_f(u)\le n$ nên mỗi cung tới hạn tối đa $O(n)$ lần.</li>
+</ol>
+<p>Có $O(m)$ cung (kể cả cung ngược), mỗi cung tới hạn $O(n)$ lần, suy ra tối đa $O(nm)$ lần tăng luồng. Mỗi lần tăng tốn một lần BFS $O(m)$. Tổng cộng $O(nm^{2})$. Đây là chặn trên cho mọi sức chứa thực không âm.</p></div>
+<div class="note"><h4 class="note-title">So sánh với Ford–Fulkerson</h4>
+<p>Khi $|f^{*}|$ nhỏ hơn $nm$ rất nhiều, Ford–Fulkerson với DFS có thể nhanh hơn trong thực tế; khi sức chứa lớn hoặc không nguyên, Edmonds–Karp có chặn trên đảm bảo còn Ford–Fulkerson thì không. Ở mức độ cài đặt, hai thuật toán chỉ khác một dòng: lấy phần tử đầu hàng đợi (BFS) hay đỉnh ngăn xếp (DFS).</p></div>
+
+<h2>Cài đặt</h2>
+<p>Dùng hàm <code>max_flow(capacity, s, t)</code> ở <a href="ford-fulkerson.html">Đoạn mã 8-1</a> với tham số mặc định <code>bfs=True</code>.</p>
+<pre><code>cap = {'s': {'a': 10, 'b': 10}, 'a': {'b': 2, 't': 8}, 'b': {'t': 10}, 't': {}}
+flow, res = max_flow(cap, 's', 't')        # flow == 18
+S, cut = min_cut(cap, res, 's')            # the total capacity of the arcs in the cut is also 18</code></pre>
+<div class="note"><h4 class="note-title">Lỗi thường gặp</h4>
+<ul>
+<li>Dùng <code>list.pop(0)</code> làm hàng đợi: tốn $O(n)$ mỗi lần; phải dùng <code>collections.deque</code>.</li>
+<li>Chọn đường theo trọng số nhỏ nhất thay vì ít cung nhất; Edmonds–Karp không dùng trọng số khi chọn đường.</li>
+<li>Nhầm $O(nm^{2})$ với $O(nm)$: $O(nm)$ là số lần tăng luồng, chưa tính chi phí mỗi BFS.</li>
+</ul></div>
+
+<div class="quiz" data-bank="edmonds-karp"></div>
+<div class="jumps" data-ex="ex-flow"></div>
+</main>
+<script src="../assets/js/book.js"></script>
+</body>
+</html>

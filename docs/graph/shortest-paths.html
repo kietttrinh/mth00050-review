@@ -1,0 +1,86 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Đường đi ngắn nhất - Ôn tập đồ thị MTH50</title>
+<script>(function(){var h=document.documentElement,t;try{t=localStorage.getItem('mth50-theme')||'default_theme';}catch(e){t='default_theme';}if(t==='default_theme')t=matchMedia('(prefers-color-scheme: dark)').matches?'navy':'light';h.className=t+' js';})();</script>
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/variables.css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/general.css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/chrome.css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/print.css" media="print">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/fonts.css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/highlight.css" id="highlight-css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/tomorrow-night.css" id="tomorrow-night-css" disabled>
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/ayu-highlight.css" id="ayu-highlight-css" disabled>
+<link rel="stylesheet" href="../assets/vendor/rust-book/ferris.css">
+<link rel="stylesheet" href="../assets/vendor/rust-book/listing.css">
+<link rel="stylesheet" href="../assets/vendor/rust-book/caption.css">
+<link rel="stylesheet" href="../assets/vendor/rust-book/semantic-notes.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<link rel="stylesheet" href="../assets/css/site.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+<script defer src="../assets/vendor/highlightjs/highlight.js"></script>
+<script defer src="../assets/js/content.js"></script>
+<script defer src="../assets/js/quiz-data.js"></script>
+<script defer src="../assets/js/trace-data.js"></script>
+<script defer src="../assets/js/trace.js"></script>
+<script defer src="../assets/js/quiz.js"></script>
+<script defer src="../assets/js/app.js"></script>
+</head>
+<body>
+<main>
+<h1>Đường đi ngắn nhất</h1>
+
+<h2>Bài toán</h2>
+<p>Cho đồ thị có hướng $G=(V,E)$ với hàm trọng số $w:E\to\mathbb{R}$. <b>Trọng số của một đường đi</b> $p=\langle v_0,v_1,\dots,v_k\rangle$ là tổng $w(p)=\sum_{i=1}^{k}w(v_{i-1},v_i)$. <b>Khoảng cách ngắn nhất</b> từ $s$ đến $v$ là
+$$\delta(s,v)=\min\{\,w(p): p\text{ là đường đi từ }s\text{ đến }v\,\},$$
+và bằng $+\infty$ nếu $v$ không tới được từ $s$. Nếu có chu trình âm tới được từ $s$ thì có thể giảm trọng số một cách vô hạn bằng cách đi vòng, và $\delta(s,v)=-\infty$ với các đỉnh $v$ tới được từ chu trình đó.</p>
+<p>Với đồ thị vô hướng, mỗi cạnh được thay bằng hai cung ngược chiều cùng trọng số; do đó một cạnh vô hướng âm lập tức tạo ra chu trình âm.</p>
+
+<h2>Hai tính chất nền tảng</h2>
+<ul>
+  <li><b>Cấu trúc con tối ưu.</b> Mọi đoạn con của một đường đi ngắn nhất cũng là đường đi ngắn nhất giữa hai đầu mút của nó.</li>
+  <li><b>Bất đẳng thức tam giác.</b> Với mọi cung $(u,v)\in E$: $\delta(s,v)\le\delta(s,u)+w(u,v)$.</li>
+</ul>
+<p>Cả ba thuật toán của chương này duy trì một ước lượng $d[v]\ge\delta(s,v)$ và liên tục áp dụng phép <b>nới lỏng</b> (relaxation) trên các cung:
+$$d[v]\leftarrow\min\bigl(d[v],\ d[u]+w(u,v)\bigr).$$
+Chúng khác nhau ở thứ tự nới lỏng, và thứ tự đó quyết định điều kiện áp dụng và độ phức tạp.</p>
+
+<h2>So sánh các thuật toán</h2>
+<span class="caption" id="table-3-1"><a class="caption-label" href="#table-3-1">Bảng 3-1</a>: So sánh các thuật toán đường đi ngắn nhất</span>
+<div class="table-wrapper"><table>
+<thead><tr><th>Thuật toán</th><th>Trọng số</th><th>Cạnh âm</th><th>Chu trình âm</th><th>Loại bài toán</th><th>Thời gian</th></tr></thead>
+<tbody>
+<tr><td>BFS</td><td>không</td><td>không</td><td>không</td><td>một nguồn</td><td>$O(n+m)$</td></tr>
+<tr><td>Dijkstra</td><td>có</td><td>không</td><td>không</td><td>một nguồn</td><td>$O(n^2)$ hoặc $O((n+m)\log n)$</td></tr>
+<tr><td>Bellman–Ford</td><td>có</td><td>có</td><td>phát hiện được</td><td>một nguồn</td><td>$O(nm)$</td></tr>
+<tr><td>Floyd–Warshall</td><td>có</td><td>có</td><td>phát hiện được</td><td>mọi cặp đỉnh</td><td>$O(n^3)$</td></tr>
+</tbody>
+</table></div>
+<div class="note"><h4 class="note-title">Chưa xác nhận</h4>
+<p>Trên bảng, các ô “loại đường đi” của Dijkstra và Bellman–Ford để trống, và có một đường cong từ $A$ đến $D$ ghi “DFS”. Sách hiểu các ô trống là “một nguồn” như BFS, và hình đường cong là ví dụ DFS chỉ tìm được một đường đi chứ không đảm bảo ngắn nhất.</p></div>
+
+<h2>Chọn thuật toán</h2>
+<p>Câu hỏi lựa chọn thuật toán xuất hiện thường xuyên trong phần trắc nghiệm. Công cụ dưới đây áp dụng đúng bảng trên.</p>
+<div class="tool"><h4>Chọn thuật toán đường đi ngắn nhất</h4>
+  <div class="row">
+    <label>Trọng số: <select id="ch-w"><option value="yes" selected>Có trọng số</option><option value="no">Không (hoặc mọi cạnh bằng nhau)</option></select></label>
+    <label>Cạnh âm: <select id="ch-neg"><option value="no" selected>Không có</option><option value="yes">Có</option></select></label>
+    <label>Cần: <select id="ch-scope"><option value="one" selected>Từ một nguồn</option><option value="all">Mọi cặp đỉnh</option></select></label>
+  </div>
+  <div class="verdict" id="ch-out"></div>
+</div>
+
+<h2>Nội dung các mục tiếp theo</h2>
+<ul>
+  <li><a href="dijkstra.html">3.1 Dijkstra</a>: một nguồn, trọng số không âm; thuật toán tham lam dùng hàng đợi ưu tiên.</li>
+  <li><a href="bellman-ford.html">3.2 Bellman–Ford</a>: một nguồn, cho phép trọng số âm và phát hiện chu trình âm.</li>
+  <li><a href="floyd-warshall.html">3.3 Floyd–Warshall</a>: mọi cặp đỉnh, quy hoạch động trên tập đỉnh trung gian.</li>
+</ul>
+<div class="jumps" data-ex="ex-dijkstra ex-bf ex-fw"></div>
+</main>
+<script src="../assets/js/book.js"></script>
+</body>
+</html>

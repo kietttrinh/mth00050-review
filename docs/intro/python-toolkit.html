@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bộ công cụ Python - Ôn tập đồ thị MTH50</title>
+<script>(function(){var h=document.documentElement,t;try{t=localStorage.getItem('mth50-theme')||'default_theme';}catch(e){t='default_theme';}if(t==='default_theme')t=matchMedia('(prefers-color-scheme: dark)').matches?'navy':'light';h.className=t+' js';})();</script>
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/variables.css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/general.css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/chrome.css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/print.css" media="print">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/fonts.css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/highlight.css" id="highlight-css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/tomorrow-night.css" id="tomorrow-night-css" disabled>
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/ayu-highlight.css" id="ayu-highlight-css" disabled>
+<link rel="stylesheet" href="../assets/vendor/rust-book/ferris.css">
+<link rel="stylesheet" href="../assets/vendor/rust-book/listing.css">
+<link rel="stylesheet" href="../assets/vendor/rust-book/caption.css">
+<link rel="stylesheet" href="../assets/vendor/rust-book/semantic-notes.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<link rel="stylesheet" href="../assets/css/site.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+<script defer src="../assets/vendor/highlightjs/highlight.js"></script>
+<script defer src="../assets/js/content.js"></script>
+<script defer src="../assets/js/quiz-data.js"></script>
+<script defer src="../assets/js/trace-data.js"></script>
+<script defer src="../assets/js/trace.js"></script>
+<script defer src="../assets/js/quiz.js"></script>
+<script defer src="../assets/js/app.js"></script>
+</head>
+<body>
+<main>
+<h1>Bộ công cụ Python</h1>
+
+<p>Phần lớn điểm coding bị mất do chọn sai cấu trúc dữ liệu hoặc xử lý sai dữ liệu vào, không phải do không biết thuật toán. Chương này liệt kê các thành phần được dùng lặp lại ở mọi chương sau.</p>
+
+<h2>Cấu trúc dữ liệu nên dùng</h2>
+<span class="caption" id="table-0-6"><a class="caption-label" href="#table-0-6">Bảng 0-6</a>: Cấu trúc dữ liệu nên dùng trong Python</span>
+<div class="table-wrapper"><table>
+<thead><tr><th>Nhu cầu</th><th>Công cụ</th><th>Lý do</th></tr></thead>
+<tbody>
+<tr><td>Hàng đợi</td><td><code>deque</code> với <code>popleft()</code></td><td>Thao tác $O(1)$. Với <code>list.pop(0)</code> mỗi lần lấy tốn $O(n)$, khiến BFS thành $O(n^2)$.</td></tr>
+<tr><td>Min-heap</td><td><code>heapq.heappush</code>, <code>heappop</code> với bộ <code>(khoảng_cách, đỉnh)</code></td><td>Bộ tuple được so sánh theo phần tử đầu tiên.</td></tr>
+<tr><td>Max-heap</td><td>đẩy <code>-x</code> vào <code>heapq</code></td><td><code>heapq</code> chỉ cài đặt min-heap.</td></tr>
+<tr><td>Giá trị vô cùng</td><td><code>INF = float('inf')</code></td><td>Với cạnh âm, luôn kiểm tra <code>d[u] != INF</code> trước khi nới lỏng.</td></tr>
+<tr><td>Đỉnh tùy ý</td><td>dict: <code>graph = {'s': ['a'], 'a': []}</code></td><td>Đề cho đỉnh là chuỗi hoặc số bất kỳ, không phải $0,\dots,n-1$. Đỉnh là <i>khóa</i> của dict nên phải hashable (tuple được, list thì không).</td></tr>
+<tr><td>Danh sách kề</td><td><code>{v: [] for v in V}</code></td><td>Khởi tạo đủ khóa cho cả đỉnh cô lập. Với đỉnh $0,\dots,n-1$ mới dùng <code>[[] for _ in range(n)]</code>; <code>[[]] * n</code> tạo $n$ tham chiếu tới cùng một list.</td></tr>
+<tr><td>Chưa thăm</td><td><code>dist[v] is None</code> hoặc <code>v not in seen</code></td><td>Không viết <code>if not dist[v]</code>: khoảng cách $0$ cũng có giá trị sai (falsy).</td></tr>
+<tr><td>Đệ quy sâu</td><td><code>sys.setrecursionlimit(10**6)</code> hoặc viết bản lặp</td><td>DFS trên đồ thị dạng đường dài dễ tràn ngăn xếp gọi hàm.</td></tr>
+<tr><td>Tập con</td><td>bitmask: <code>mask >> i &amp; 1</code>, <code>mask | (1 &lt;&lt; i)</code></td><td>Quy hoạch động Held–Karp, đếm đường Hamilton.</td></tr>
+</tbody>
+</table></div>
+
+<h2>Các dạng dữ liệu vào trong đề</h2>
+<span class="caption" id="table-0-7"><a class="caption-label" href="#table-0-7">Bảng 0-7</a>: Các dạng dữ liệu vào thường gặp</span>
+<div class="table-wrapper"><table>
+<thead><tr><th>Dạng</th><th>Ví dụ</th><th>Dùng ở</th></tr></thead>
+<tbody>
+<tr><td>Danh sách kề, không trọng số</td><td><code>{0: [1, 2], 1: [0, 3], 4: []}</code></td><td>BFS, DFS, Euler</td></tr>
+<tr><td>Danh sách kề, có trọng số</td><td><code>{'s': [('a', 4), ('b', 1)], 't': []}</code></td><td>Dijkstra, Prim</td></tr>
+<tr><td>Danh sách đỉnh và danh sách cạnh</td><td><code>V = ['s', 'a']</code>, <code>E = [('s', 'a', 4)]</code></td><td>Bellman–Ford, Floyd–Warshall, Kruskal, Fleury</td></tr>
+<tr><td>Mạng (dict lồng dict)</td><td><code>{'s': {'a': 3, 'b': 2}, 't': {}}</code></td><td>Ford–Fulkerson, Edmonds–Karp</td></tr>
+</tbody>
+</table></div>
+<p>Đề thường quy ước “mọi đỉnh đều là khóa của <code>graph</code>”; do đó đỉnh cô lập vẫn xuất hiện trong kết quả (thường với giá trị <code>None</code>). Mọi đoạn mã trong sách dùng dict, nên chạy đúng với đỉnh là số, chuỗi hoặc tuple.</p>
+
+<h2>Mã minh họa</h2>
+<p>Đoạn mã dưới đây gom các thao tác nền tảng: ba dạng đỉnh, chuyển đổi giữa các dạng dữ liệu vào, và khởi tạo các mảng khoảng cách. Phần chú thích cuối mỗi dòng giải thích lý do chọn cách viết.</p>
+<figure class="listing" id="listing-0-1"><pre><code data-code="toolkit"></code></pre><figcaption><span class="caption"><a class="caption-label" href="#listing-0-1">Đoạn mã 0-1</a>: Các thao tác nền tảng với dict</span></figcaption></figure>
+
+<div class="note"><h4 class="note-title">Các lỗi thường gặp</h4>
+<ul>
+<li>Quên cạnh ngược khi đồ thị vô hướng.</li>
+<li>Đồ thị không liên thông nhưng chỉ chạy thuật toán từ một đỉnh.</li>
+<li>Đánh số đỉnh từ $1$ nhưng dùng mảng đánh số từ $0$. Cách tránh: dùng dict với đỉnh là khóa.</li>
+<li>Đẩy <code>(dist, node)</code> vào heap khi các đỉnh có kiểu lẫn lộn: nếu hai khoảng cách bằng nhau, Python so sánh tiếp đỉnh và báo <code>TypeError</code>. Thêm bộ đếm phá hòa: <code>(dist, next(tie), node)</code>.</li>
+<li>Sửa trực tiếp dữ liệu vào (<code>graph</code>, <code>capacity</code>) thay vì sao chép trước.</li>
+<li>Không nêu quy ước phá hòa khi đề yêu cầu một kết quả cụ thể.</li>
+</ul></div>
+<h2>Ví dụ về lỗi thường gặp</h2>
+<p>Các khối mã dưới đây cố ý sai; quả ớt cho biết mã sai theo cách nào (xem bảng ký hiệu ở Lời nói đầu). Nếu chưa khai báo hằng <code>INF</code> thì hàm không chạy được:</p>
+<pre><code class="does_not_compile">def dijkstra(graph, s):
+    dist = {v: INF for v in graph}    # NameError: name 'INF' is not defined
+    ...</code></pre>
+<p>Khi đẩy <code>(khoảng cách, đỉnh)</code> vào heap, hai khoảng cách bằng nhau khiến Python so sánh tiếp hai đỉnh. Nếu các đỉnh có kiểu khác nhau, phép so sánh ném ngoại lệ:</p>
+<pre><code class="panics">pq = []
+heapq.heappush(pq, (1, 'A'))
+heapq.heappush(pq, (1, 2))    # TypeError: '&lt;' not supported between instances of 'int' and 'str'</code></pre>
+<p>Bộ đếm phá hòa trong Đoạn mã 3-1 (bản ghi có dạng <code>(khoảng_cách, bộ_đếm, đỉnh)</code>) ngăn tình huống này, vì bộ đếm không bao giờ bằng nhau giữa hai bản ghi.</p>
+
+</main>
+<script src="../assets/js/book.js"></script>
+</body>
+</html>

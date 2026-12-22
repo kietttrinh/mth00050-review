@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Chu trình Hamilton và TSP - Ôn tập đồ thị MTH50</title>
+<script>(function(){var h=document.documentElement,t;try{t=localStorage.getItem('mth50-theme')||'default_theme';}catch(e){t='default_theme';}if(t==='default_theme')t=matchMedia('(prefers-color-scheme: dark)').matches?'navy':'light';h.className=t+' js';})();</script>
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/variables.css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/general.css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/chrome.css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/print.css" media="print">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/fonts.css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/highlight.css" id="highlight-css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/tomorrow-night.css" id="tomorrow-night-css" disabled>
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/ayu-highlight.css" id="ayu-highlight-css" disabled>
+<link rel="stylesheet" href="../assets/vendor/rust-book/ferris.css">
+<link rel="stylesheet" href="../assets/vendor/rust-book/listing.css">
+<link rel="stylesheet" href="../assets/vendor/rust-book/caption.css">
+<link rel="stylesheet" href="../assets/vendor/rust-book/semantic-notes.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<link rel="stylesheet" href="../assets/css/site.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+<script defer src="../assets/vendor/highlightjs/highlight.js"></script>
+<script defer src="../assets/js/content.js"></script>
+<script defer src="../assets/js/quiz-data.js"></script>
+<script defer src="../assets/js/trace-data.js"></script>
+<script defer src="../assets/js/trace.js"></script>
+<script defer src="../assets/js/quiz.js"></script>
+<script defer src="../assets/js/app.js"></script>
+</head>
+<body>
+<main>
+<h1>Chu trình Hamilton và TSP</h1>
+
+<h2>Định nghĩa và độ khó</h2>
+<p>Một <b>đường đi Hamilton</b> là đường đi đơn qua mọi <b>đỉnh</b> đúng một lần; <b>chu trình Hamilton</b> là đường đi Hamilton quay về đỉnh xuất phát. (Bảng trên lớp viết “trail”, nhưng tên chuẩn là đường đi Hamilton, tức path.) Khác với bài toán Euler, bài toán Hamilton không có điều kiện bậc đơn giản nào vừa cần vừa đủ; bài toán quyết định tương ứng là $\mathrm{NP}$-đầy đủ.</p>
+<div class="note"><h4 class="note-title">Định lý Ore (điều kiện đủ)</h4>
+<p>Cho $G$ là đồ thị đơn, vô hướng, với $n\ge3$ đỉnh. Nếu với mọi cặp đỉnh không kề nhau $X,Y$ ta có $\deg X+\deg Y\ge n$, thì $G$ có chu trình Hamilton.</p></div>
+<p>Điều kiện Ore chỉ là điều kiện đủ. Đồ thị vòng $C_6$ có chu trình Hamilton nhưng hai đỉnh không kề nhau có $\deg X+\deg Y=4&lt;6=n$, nên không thỏa điều kiện Ore.</p>
+
+<h2>Bài toán người bán hàng (TSP)</h2>
+<p>Cho đồ thị đầy đủ có trọng số, bài toán TSP yêu cầu tìm chu trình Hamilton có tổng trọng số nhỏ nhất. Nếu cố định điểm xuất phát thì có $(n-1)!$ tour; mỗi chu trình được đếm hai lần (hai chiều ngược nhau), nên có $\dfrac{(n-1)!}{2}$ chu trình phân biệt.</p>
+<h3>Ví dụ trên lớp: $K_4$</h3>
+<p>Các cạnh $AB=20$, $BC=15$, $CD=30$, $DA=20$ và hai đường chéo $AC$, $BD$ có trọng số $25$ và $40$. Xuất phát từ $A$ có $(4-1)!=6$ tour.</p>
+<span class="caption" id="table-5-1"><a class="caption-label" href="#table-5-1">Bảng 5-1</a>: Các tour của $K_4$ xuất phát từ $A$</span>
+<div class="table-wrapper"><table>
+<thead><tr><th>Tour từ $A$</th><th>Chi phí</th><th>Tour từ $A$</th><th>Chi phí</th></tr></thead>
+<tbody>
+<tr><td>$ABCDA$</td><td class="n">$20+15+30+20=85$</td><td>$ADCBA$</td><td class="n">$20+30+15+20=85$</td></tr>
+<tr><td>$ADBCA$</td><td class="n">$20+40+15+25=100$</td><td>$ACBDA$</td><td class="n">$25+15+40+20=100$</td></tr>
+<tr><td>$ABDCA$</td><td class="n">$20+40+30+25=115$</td><td>$ACDBA$</td><td class="n">$25+30+40+20=115$</td></tr>
+</tbody>
+</table></div>
+<p>Chi phí tối ưu là $85$, đạt bởi hai tour ngược chiều nhau (cùng một chu trình); số chu trình phân biệt là $\dfrac{3!}{2}=3$. Kết quả không phụ thuộc việc đường chéo nào có trọng số $25$ hay $40$, vì mỗi tour hoặc dùng cả hai đường chéo, hoặc không dùng đường chéo nào.</p>
+
+<h2>Cải thiện bằng quy hoạch động bitmask (Held–Karp)</h2>
+<p>Chi phí còn lại chỉ phụ thuộc vào <b>tập đỉnh đã thăm</b> và <b>đỉnh đang đứng</b>, không phụ thuộc thứ tự đã đi. Gọi $dp[S][u]$ là chi phí nhỏ nhất của đường đi xuất phát từ đỉnh $0$, đã thăm đúng tập $S$ và hiện ở $u\in S$. Khi đó
+$$dp\bigl[S\cup\{v\}\bigr][v]=\min_{u\in S}\Bigl(dp[S][u]+w(u,v)\Bigr),\qquad v\notin S,$$
+với $dp[\{0\}][0]=0$, và đáp án là $\min_{u}\bigl(dp[V][u]+w(u,0)\bigr)$.</p>
+<div class="note"><h4 class="note-title">Độ phức tạp</h4>
+<p>Có $2^{n}\cdot n$ trạng thái, mỗi trạng thái thử tối đa $n$ đỉnh kế tiếp, nên thời gian là $O(2^{n}n^{2})$ so với $O(n!)$ của vét cạn; bộ nhớ $O(2^{n}n)$. Mức tiết kiệm đáng kể nhưng vẫn là hàm mũ.</p></div>
+<div class="tool"><h4>So sánh vét cạn và Held–Karp</h4>
+  <label>Số đỉnh $n$: <input type="range" id="tsp-n" min="4" max="25" value="12"> <b id="tsp-nv">12</b></label>
+  <div id="tsp-out"></div>
+</div>
+
+<h2>Cài đặt</h2>
+<figure class="listing" id="listing-5-1"><pre><code data-code="ham"></code></pre><figcaption><span class="caption"><a class="caption-label" href="#listing-5-1">Đoạn mã 5-1</a>: TSP vét cạn, Held–Karp, quay lui tìm chu trình Hamilton và điều kiện Ore</span></figcaption></figure>
+<div class="note"><h4 class="note-title">Lỗi thường gặp</h4>
+<ul>
+<li>Nhầm đường đi Hamilton (qua mọi đỉnh) với đường đi Euler (qua mọi cạnh).</li>
+<li>Chu trình Hamilton phải quay về đỉnh xuất phát; đường đi Hamilton thì không.</li>
+<li>Khi cài đặt bitmask, đỉnh xuất phát chỉ được khởi tạo một lần ở $dp[\{0\}][0]$.</li>
+</ul></div>
+<div class="jumps" data-ex="ex-ham"></div>
+</main>
+<script src="../assets/js/book.js"></script>
+</body>
+</html>

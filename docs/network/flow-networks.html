@@ -1,0 +1,93 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mạng và luồng cực đại - Ôn tập đồ thị MTH50</title>
+<script>(function(){var h=document.documentElement,t;try{t=localStorage.getItem('mth50-theme')||'default_theme';}catch(e){t='default_theme';}if(t==='default_theme')t=matchMedia('(prefers-color-scheme: dark)').matches?'navy':'light';h.className=t+' js';})();</script>
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/variables.css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/general.css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/chrome.css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/print.css" media="print">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/fonts.css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/highlight.css" id="highlight-css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/tomorrow-night.css" id="tomorrow-night-css" disabled>
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/ayu-highlight.css" id="ayu-highlight-css" disabled>
+<link rel="stylesheet" href="../assets/vendor/rust-book/ferris.css">
+<link rel="stylesheet" href="../assets/vendor/rust-book/listing.css">
+<link rel="stylesheet" href="../assets/vendor/rust-book/caption.css">
+<link rel="stylesheet" href="../assets/vendor/rust-book/semantic-notes.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<link rel="stylesheet" href="../assets/css/site.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+<script defer src="../assets/vendor/highlightjs/highlight.js"></script>
+<script defer src="../assets/js/content.js"></script>
+<script defer src="../assets/js/quiz-data.js"></script>
+<script defer src="../assets/js/trace-data.js"></script>
+<script defer src="../assets/js/trace.js"></script>
+<script defer src="../assets/js/quiz.js"></script>
+<script defer src="../assets/js/app.js"></script>
+</head>
+<body>
+<main>
+<h1>Mạng và luồng cực đại</h1>
+
+<h2>Mạng luồng</h2>
+<p>Một <b>mạng luồng</b> (flow network) là đồ thị có hướng $G=(V,E)$ cùng hàm sức chứa $c:E\to\mathbb{R}_{\ge0}$ và hai đỉnh phân biệt: <b>nguồn</b> $s$ và <b>đích</b> $t$. Một <b>luồng</b> $f$ gán cho mỗi cung $(u,v)$ một giá trị $f(u,v)$ thỏa hai điều kiện:</p>
+<ol>
+  <li><b>Ràng buộc sức chứa</b>: $0\le f(u,v)\le c(u,v)$ với mọi cung.</li>
+  <li><b>Bảo toàn luồng</b>: với mọi đỉnh $v\ne s,t$,
+  $$\sum_{u}f(u,v)=\sum_{w}f(v,w).$$</li>
+</ol>
+<p>Giá trị của luồng là lượng ra khỏi nguồn trừ lượng vào nguồn:
+$$|f|=\sum_{v}f(s,v)-\sum_{v}f(v,s).$$
+Bài toán <b>luồng cực đại</b> yêu cầu tìm luồng có $|f|$ lớn nhất.</p>
+
+<h2>Đồ thị thặng dư</h2>
+<p>Với luồng $f$ hiện tại, <b>sức chứa thặng dư</b> của cung $(u,v)$ là
+$$c_f(u,v)=c(u,v)-f(u,v),$$
+và cung ngược $(v,u)$ có sức chứa thặng dư $c_f(v,u)=f(u,v)$ (đẩy luồng ngược lại tương đương với hủy bớt luồng đã đi). <b>Đồ thị thặng dư</b> $G_f$ gồm mọi cung có $c_f>0$. Một đường đi từ $s$ đến $t$ trong $G_f$ gọi là <b>đường tăng luồng</b> (augmenting path); <b>nút cổ chai</b> của nó là
+$$b=\min_{(u,v)\in P}c_f(u,v).$$
+Đẩy thêm $b$ đơn vị dọc đường đi làm giảm $c_f$ của các cung thuận $b$ và tăng $c_f$ của các cung ngược $b$.</p>
+
+<h2>Lát cắt và định lý luồng cực đại – lát cắt cực tiểu</h2>
+<p>Một <b>$s$–$t$ lát cắt</b> là phép chia $V=S\cup T$ với $s\in S$ và $t\in T$. <b>Sức chứa</b> của lát cắt là tổng sức chứa các cung đi từ $S$ sang $T$:
+$$c(S,T)=\sum_{u\in S,\ v\in T}c(u,v).$$
+Với mọi luồng và mọi lát cắt, $|f|\le c(S,T)$, vì luồng phải đi qua lát cắt.</p>
+<div class="note"><h4 class="note-title">Định lý luồng cực đại – lát cắt cực tiểu</h4>
+<p>Ba mệnh đề sau tương đương: (i) $f$ là luồng cực đại; (ii) $G_f$ không còn đường tăng luồng; (iii) tồn tại lát cắt $(S,T)$ với $|f|=c(S,T)$. Do đó
+$$\max_f|f|=\min_{(S,T)}c(S,T).$$</p></div>
+<details class="proof"><summary>Chứng minh (ii) ⇒ (iii)</summary><div>Giả sử $G_f$ không có đường từ $s$ đến $t$. Đặt $S$ là tập các đỉnh tới được từ $s$ trong $G_f$ và $T=V\setminus S$; khi đó $s\in S$, $t\in T$. Mỗi cung $(u,v)$ với $u\in S$, $v\in T$ phải có $c_f(u,v)=0$, tức $f(u,v)=c(u,v)$; mỗi cung $(v,u)$ từ $T$ về $S$ phải có $f(v,u)=0$ (nếu không, $c_f(u,v)>0$ và $v$ tới được). Vậy luồng đi qua lát cắt đúng bằng $c(S,T)$, tức $|f|=c(S,T)$. Kết hợp với $|f|\le c(S,T)$ cho mọi lát cắt, $f$ cực đại và $(S,T)$ cực tiểu.</div></details>
+<p>Định lý này cho một cách <b>kiểm chứng</b> kết quả: sau khi thuật toán dừng, tập các đỉnh còn tới được từ $s$ trong đồ thị thặng dư chính là $S$ của một lát cắt cực tiểu.</p>
+
+<h2>Ý tưởng chung của các thuật toán</h2>
+<div class="note pseudo"><h4 class="note-title">Phương pháp Ford–Fulkerson</h4>
+<ol>
+<li>Khởi tạo $f\equiv0$.</li>
+<li>Chừng nào $G_f$ còn đường tăng luồng $P$ từ $s$ đến $t$: tính nút cổ chai $b$ và đẩy thêm $b$ đơn vị dọc $P$.</li>
+<li>Trả về $|f|$.</li>
+</ol></div>
+<p>Phương pháp này để ngỏ cách tìm đường. Hai lựa chọn phổ biến:</p>
+<span class="caption" id="table-8-1"><a class="caption-label" href="#table-8-1">Bảng 8-1</a>: So sánh các cách tìm đường tăng luồng</span>
+<div class="table-wrapper"><table>
+<thead><tr><th>Thuật toán</th><th>Cách tìm đường tăng luồng</th><th>Thời gian</th></tr></thead>
+<tbody>
+<tr><td><a href="ford-fulkerson.html">Ford–Fulkerson</a></td><td>DFS (hoặc bất kỳ phép duyệt nào)</td><td>$O(m\cdot|f^{*}|)$ với sức chứa nguyên</td></tr>
+<tr><td><a href="edmonds-karp.html">Edmonds–Karp</a></td><td>BFS, tức đường có ít cung nhất</td><td>$O(nm^{2})$, không phụ thuộc sức chứa</td></tr>
+</tbody>
+</table></div>
+<p>Ký hiệu $|f^{*}|$ là giá trị luồng cực đại. Với sức chứa nguyên, mỗi lần tăng luồng làm giá trị tăng ít nhất $1$ nên số vòng lặp không vượt quá $|f^{*}|$, và mỗi vòng tốn $O(m)$ để tìm đường.</p>
+
+<div class="note"><h4 class="note-title">Lỗi thường gặp</h4>
+<ul>
+<li>Quên cung ngược: nếu chỉ dùng cung thuận thì thuật toán có thể dừng ở một luồng chưa cực đại.</li>
+<li>Cập nhật sai: cung thuận giảm $b$, cung ngược tăng $b$; không đổi một chiều thôi.</li>
+<li>Nhầm sức chứa với luồng: sức chứa thặng dư là $c-f$, không phải $f$.</li>
+<li>Khi đồ thị đầu vào có cả $(u,v)$ và $(v,u)$, hai cung này độc lập; cung ngược của $(u,v)$ cộng dồn vào $c_f(v,u)$.</li>
+</ul></div>
+<div class="jumps" data-ex="ex-flow"></div>
+</main>
+<script src="../assets/js/book.js"></script>
+</body>
+</html>

@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Đường đi và chu trình Euler - Ôn tập đồ thị MTH50</title>
+<script>(function(){var h=document.documentElement,t;try{t=localStorage.getItem('mth50-theme')||'default_theme';}catch(e){t='default_theme';}if(t==='default_theme')t=matchMedia('(prefers-color-scheme: dark)').matches?'navy':'light';h.className=t+' js';})();</script>
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/variables.css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/general.css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/chrome.css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/print.css" media="print">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/fonts.css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/highlight.css" id="highlight-css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/tomorrow-night.css" id="tomorrow-night-css" disabled>
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/ayu-highlight.css" id="ayu-highlight-css" disabled>
+<link rel="stylesheet" href="../assets/vendor/rust-book/ferris.css">
+<link rel="stylesheet" href="../assets/vendor/rust-book/listing.css">
+<link rel="stylesheet" href="../assets/vendor/rust-book/caption.css">
+<link rel="stylesheet" href="../assets/vendor/rust-book/semantic-notes.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<link rel="stylesheet" href="../assets/css/site.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+<script defer src="../assets/vendor/highlightjs/highlight.js"></script>
+<script defer src="../assets/js/content.js"></script>
+<script defer src="../assets/js/quiz-data.js"></script>
+<script defer src="../assets/js/trace-data.js"></script>
+<script defer src="../assets/js/trace.js"></script>
+<script defer src="../assets/js/quiz.js"></script>
+<script defer src="../assets/js/app.js"></script>
+</head>
+<body>
+<main>
+<h1>Đường đi và chu trình Euler</h1>
+
+<h2>Định nghĩa</h2>
+<p>Một <b>đường đi Euler</b> (Euler trail) của đồ thị $G$ là đường đi đi qua mọi <b>cạnh</b> đúng một lần; nếu nó quay về đỉnh xuất phát thì gọi là <b>chu trình Euler</b> (Euler circuit). Bài toán Hamilton có hình thức tương tự nhưng yêu cầu đi qua mọi <b>đỉnh</b> đúng một lần (xem <a href="hamilton-tsp.html">Chương 5</a>). Hai bài toán khác nhau về độ khó: kiểm tra và tìm đường đi Euler thuộc lớp $\mathrm{P}$, còn bài toán quyết định “có chu trình Hamilton hay không” là $\mathrm{NP}$-đầy đủ, nên chưa có thuật toán thời gian đa thức nào được biết.</p>
+
+<h2>Định lý Euler</h2>
+<p>Cho đồ thị $G$ liên thông (khi kiểm tra liên thông, bỏ qua các đỉnh cô lập).</p>
+<span class="caption" id="table-4-1"><a class="caption-label" href="#table-4-1">Bảng 4-1</a>: Điều kiện tồn tại chu trình và đường đi Euler</span>
+<div class="table-wrapper"><table>
+<thead><tr><th></th><th>Chu trình Euler</th><th>Đường đi Euler (không đóng)</th></tr></thead>
+<tbody>
+<tr><td><b>Vô hướng</b></td><td>mọi đỉnh có bậc chẵn</td><td>đúng hai đỉnh bậc lẻ; đường đi nối hai đỉnh này</td></tr>
+<tr><td><b>Có hướng</b></td><td>$d^{+}(v)=d^{-}(v)$ với mọi $v$</td><td>đúng hai đỉnh có $d^{+}\ne d^{-}$: đỉnh bắt đầu có $d^{+}-d^{-}=1$, đỉnh kết thúc có $d^{-}-d^{+}=1$, các đỉnh còn lại có $d^{+}=d^{-}$</td></tr>
+</tbody>
+</table></div>
+<div class="note"><h4 class="note-title">Lý do của điều kiện cần</h4>
+<p>Mỗi lần đường đi đi qua một đỉnh không phải đầu mút, nó vào bằng một cạnh và ra bằng một cạnh khác, nên hai cạnh được dùng hết. Do đó mọi đỉnh ở giữa đường đi phải có bậc chẵn. Với chu trình, đỉnh xuất phát cũng có bậc chẵn vì cạnh đầu tiên và cạnh cuối cùng được ghép cặp. Với đường đi hở, đúng hai đầu mút có bậc lẻ. Chứng minh điều kiện đủ được trình bày ở chương <a href="../review/proofs.html">Chứng minh thường gặp</a>.</p></div>
+
+<h2>Hai ví dụ trên lớp</h2>
+<h3>Ví dụ 1 (vô hướng, có cạnh song song)</h3>
+<p>Đồ thị gồm $9$ cạnh: $AB$, $BC$, $CA$, $CD$, $CH$, $DG$, $GH$ và hai cạnh song song $DH$. Các đỉnh $A$, $B$, $G$ có bậc $2$; các đỉnh $C$, $D$, $H$ có bậc $4$. Mọi bậc đều chẵn và đồ thị liên thông nên tồn tại chu trình Euler.</p>
+<h3>Ví dụ 2 (có hướng, có khuyên)</h3>
+<p>Tập cạnh $\{AB, AC, CC, CD, BD, DA, DE, BC, CE, EB, EF, FE\}$, trong đó $CC$ là khuyên. Khuyên đóng góp $1$ vào $d^{+}(C)$ và $1$ vào $d^{-}(C)$.</p>
+<span class="caption" id="table-4-2"><a class="caption-label" href="#table-4-2">Bảng 4-2</a>: Bậc vào và bậc ra của đồ thị có hướng trong ví dụ 2</span>
+<div class="table-wrapper"><table>
+<thead><tr><th>Đỉnh</th><th>$d^{+}$</th><th>$d^{-}$</th><th>Vai trò</th></tr></thead>
+<tbody>
+<tr><td>$A$</td><td>$2$</td><td>$1$</td><td>bắt đầu ($d^{+}-d^{-}=1$)</td></tr>
+<tr><td>$E$</td><td>$2$</td><td>$3$</td><td>kết thúc ($d^{-}-d^{+}=1$)</td></tr>
+<tr><td>$B,C,D,F$</td><td colspan="2">bằng nhau ($2,3,2,1$)</td><td>còn lại</td></tr>
+</tbody>
+</table></div>
+<p>Tổng $\sum d^{+}=\sum d^{-}=12=m$, khớp bổ đề bắt tay. Vì đúng hai đỉnh mất cân bằng theo đúng chiều quy định, đồ thị có đường đi Euler từ $A$ đến $E$ (và không có chu trình Euler).</p>
+
+<h2>Hai thuật toán tìm đường đi</h2>
+<span class="caption" id="table-4-3"><a class="caption-label" href="#table-4-3">Bảng 4-3</a>: So sánh Fleury và Hierholzer</span>
+<div class="table-wrapper"><table>
+<thead><tr><th>Thuật toán</th><th>Ý tưởng</th><th>Thời gian</th></tr></thead>
+<tbody>
+<tr><td><a href="hierholzer.html">Hierholzer</a></td><td>đi tùy ý cho đến khi kẹt, rồi ghép các chu trình con bằng ngăn xếp</td><td>$O(m)$</td></tr>
+<tr><td><a href="fleury.html">Fleury</a></td><td>ở mỗi đỉnh, ưu tiên cạnh không phải cầu của đồ thị các cạnh còn lại</td><td>$O(m^2)$</td></tr>
+</tbody>
+</table></div>
+<p>Ví dụ trên lớp cho $|V|=1000$ và đồ thị đầy đủ, tức $|E|=\dfrac{999\cdot1000}{2}=499\,500$: Fleury cần cỡ $|E|^2\approx2{,}5\cdot10^{11}$ phép tính, còn Hierholzer chỉ cỡ $|E|\approx5\cdot10^{5}$. (Bảng trên lớp còn ghi $|E|\cdot|V|\approx5\cdot10^{8}$ như một ước lượng lỏng hơn cho Hierholzer.) Công cụ dưới đây cho phép thay đổi $n$.</p>
+<div class="tool"><h4>Số phép tính trên đồ thị đầy đủ $K_n$</h4>
+  <label>Số đỉnh $n$: <input type="range" id="eu-n" min="10" max="2000" step="10" value="1000"> <b id="eu-nv">1000</b></label>
+  <div id="eu-out"></div>
+</div>
+
+<h2>Kiểm tra điều kiện</h2>
+<p>Trước khi chạy bất kỳ thuật toán nào, ta kiểm tra điều kiện của định lý. Hàm <code>euler_kind</code> trả về <code>'circuit'</code>, <code>'path'</code> hoặc <code>None</code>.</p>
+<figure class="listing" id="listing-4-1"><pre><code data-code="euler_check"></code></pre><figcaption><span class="caption"><a class="caption-label" href="#listing-4-1">Đoạn mã 4-1</a>: Kiểm tra điều kiện Euler cho đồ thị vô hướng và có hướng</span></figcaption></figure>
+<div class="note"><h4 class="note-title">Giải thích mã</h4>
+<ul>
+<li>Danh sách kề của đồ thị vô hướng chứa mỗi cạnh hai lần (và khuyên hai lần trong cùng một danh sách), nên <code>len(graph[v])</code> chính là bậc theo quy ước.</li>
+<li>Chỉ các đỉnh có cạnh (<code>live</code>) phải nằm trong cùng một thành phần liên thông; đỉnh cô lập không ảnh hưởng đến sự tồn tại đường đi Euler.</li>
+<li>Với đồ thị có hướng, điều kiện cân bằng bậc cùng với liên thông yếu là đủ; vì vậy hàm xét đồ thị vô hướng nền <code>und</code>.</li>
+</ul></div>
+<div class="note"><h4 class="note-title">Lỗi thường gặp</h4>
+<ul>
+<li>Quên kiểm tra liên thông: mọi đỉnh bậc chẵn chưa đủ nếu các cạnh nằm ở hai thành phần.</li>
+<li>Cạnh song song: đánh dấu cạnh “đã dùng” theo <b>chỉ số cạnh</b>, không theo cặp đỉnh.</li>
+<li>Khuyên đóng góp $2$ vào bậc vô hướng, và $1$ vào mỗi $d^{+}$, $d^{-}$ khi có hướng.</li>
+<li>Nhầm với Hamilton: Euler đi qua mọi cạnh, không đòi hỏi đi qua mọi đỉnh đúng một lần.</li>
+</ul></div>
+<div class="jumps" data-ex="ex-euler"></div>
+</main>
+<script src="../assets/js/book.js"></script>
+</body>
+</html>

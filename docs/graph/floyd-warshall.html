@@ -1,0 +1,65 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Floyd–Warshall - Ôn tập đồ thị MTH50</title>
+<script>(function(){var h=document.documentElement,t;try{t=localStorage.getItem('mth50-theme')||'default_theme';}catch(e){t='default_theme';}if(t==='default_theme')t=matchMedia('(prefers-color-scheme: dark)').matches?'navy':'light';h.className=t+' js';})();</script>
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/variables.css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/general.css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/chrome.css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/print.css" media="print">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/fonts.css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/highlight.css" id="highlight-css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/tomorrow-night.css" id="tomorrow-night-css" disabled>
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/ayu-highlight.css" id="ayu-highlight-css" disabled>
+<link rel="stylesheet" href="../assets/vendor/rust-book/ferris.css">
+<link rel="stylesheet" href="../assets/vendor/rust-book/listing.css">
+<link rel="stylesheet" href="../assets/vendor/rust-book/caption.css">
+<link rel="stylesheet" href="../assets/vendor/rust-book/semantic-notes.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<link rel="stylesheet" href="../assets/css/site.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+<script defer src="../assets/vendor/highlightjs/highlight.js"></script>
+<script defer src="../assets/js/content.js"></script>
+<script defer src="../assets/js/quiz-data.js"></script>
+<script defer src="../assets/js/trace-data.js"></script>
+<script defer src="../assets/js/trace.js"></script>
+<script defer src="../assets/js/quiz.js"></script>
+<script defer src="../assets/js/app.js"></script>
+</head>
+<body>
+<main>
+<h1>Floyd–Warshall</h1>
+
+<h2>Ý tưởng</h2>
+<p>Floyd–Warshall tính khoảng cách giữa <b>mọi cặp đỉnh</b>. Đánh số các đỉnh $1,\dots,n$ và gọi $d_k(i,j)$ là độ dài ngắn nhất từ $i$ đến $j$ khi chỉ cho phép dùng các đỉnh trung gian thuộc $\{1,\dots,k\}$. Một đường đi tối ưu hoặc không đi qua $k$, hoặc đi $i\to k\to j$ với hai đoạn con đều chỉ dùng các đỉnh trung gian trong $\{1,\dots,k-1\}$:
+$$d_k(i,j)=\min\Bigl(d_{k-1}(i,j),\ d_{k-1}(i,k)+d_{k-1}(k,j)\Bigr).$$
+Ở đây $d_0$ là ma trận trọng số cạnh trực tiếp ($d_0(i,i)=0$, $d_0(i,j)=\infty$ nếu không có cạnh). Đồ thị có chu trình âm khi và chỉ khi tồn tại $i$ sao cho $d(i,i)&lt;0$ sau khi chạy xong.</p>
+<figure class="fig trace" id="figure-3-3" data-trace="fw"><figcaption><span class="caption"><a class="caption-label" href="#figure-3-3">Hình 3-3</a>: Theo dõi <code>floyd_warshall</code> trên đồ thị bốn đỉnh</span></figcaption></figure>
+
+<h2>Phân tích</h2>
+<div class="note"><h4 class="note-title">Độ phức tạp</h4>
+<p>Ba vòng lặp lồng nhau, mỗi vòng $n$ lần: $O(n^3)$ thời gian và $O(n^2)$ bộ nhớ. Có thể cập nhật tại chỗ trên một ma trận duy nhất vì hàng $k$ và cột $k$ không thay đổi trong bước thứ $k$ (do $d_k(i,k)=d_{k-1}(i,k)$ khi không có chu trình âm).</p></div>
+<div class="note"><h4 class="note-title">Thứ tự vòng lặp</h4>
+<p>Vòng lặp theo $k$ <b>phải là vòng ngoài cùng</b>. Đổi thứ tự các vòng lặp là lỗi kinh điển và cho kết quả sai, vì khi đó $d_{k-1}$ chưa hoàn tất trên toàn bộ các cặp $(i,j)$.</p></div>
+<p>Xét đồ thị có đường đi ngắn nhất $A \to D \to C \to B$ với độ dài $1+3+5=9$. Khi $k$ là vòng trong cùng, cặp $(A,B)$ được xử lý trước khi $d(D,B)$ được tính, nên kết quả vẫn là $\infty$:</p>
+<pre><code class="not_desired_behavior">V = ['A', 'B', 'C', 'D']
+d = {u: {v: INF for v in V} for u in V}
+for u in V: d[u][u] = 0
+d['A']['D'] = 1; d['D']['C'] = 3; d['C']['B'] = 5
+for i in V:
+    for j in V:
+        for k in V:                    # wrong: k must be the outermost loop
+            if d[i][k] + d[k][j] &lt; d[i][j]: d[i][j] = d[i][k] + d[k][j]
+print(d['A']['B'])                     # inf, but the correct value is 9</code></pre>
+
+
+<h2>Cài đặt</h2>
+<figure class="listing" id="listing-3-3"><pre><code data-code="fw"></code></pre><figcaption><span class="caption"><a class="caption-label" href="#listing-3-3">Đoạn mã 3-3</a>: Floyd–Warshall và truy vết đường đi</span></figcaption></figure>
+<div class="jumps" data-ex="ex-fw"></div>
+</main>
+<script src="../assets/js/book.js"></script>
+</body>
+</html>

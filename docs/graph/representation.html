@@ -1,0 +1,100 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Đồ thị và cách biểu diễn - Ôn tập đồ thị MTH50</title>
+<script>(function(){var h=document.documentElement,t;try{t=localStorage.getItem('mth50-theme')||'default_theme';}catch(e){t='default_theme';}if(t==='default_theme')t=matchMedia('(prefers-color-scheme: dark)').matches?'navy':'light';h.className=t+' js';})();</script>
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/variables.css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/general.css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/chrome.css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/print.css" media="print">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/fonts.css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/highlight.css" id="highlight-css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/tomorrow-night.css" id="tomorrow-night-css" disabled>
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/ayu-highlight.css" id="ayu-highlight-css" disabled>
+<link rel="stylesheet" href="../assets/vendor/rust-book/ferris.css">
+<link rel="stylesheet" href="../assets/vendor/rust-book/listing.css">
+<link rel="stylesheet" href="../assets/vendor/rust-book/caption.css">
+<link rel="stylesheet" href="../assets/vendor/rust-book/semantic-notes.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<link rel="stylesheet" href="../assets/css/site.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+<script defer src="../assets/vendor/highlightjs/highlight.js"></script>
+<script defer src="../assets/js/content.js"></script>
+<script defer src="../assets/js/quiz-data.js"></script>
+<script defer src="../assets/js/trace-data.js"></script>
+<script defer src="../assets/js/trace.js"></script>
+<script defer src="../assets/js/quiz.js"></script>
+<script defer src="../assets/js/app.js"></script>
+</head>
+<body>
+<main>
+<h1>Đồ thị và cách biểu diễn</h1>
+
+<h2>Định nghĩa</h2>
+<p>Một <b>đồ thị</b> (graph) $G=(V,E)$ gồm một tập hữu hạn các <b>đỉnh</b> (vertex) $V=\{v_1,\dots,v_n\}$ và một tập các <b>cạnh</b> (edge) $E=\{e_1,\dots,e_m\}$. Có hai loại cạnh.</p>
+<ul>
+  <li><b>Vô hướng</b> (undirected): mỗi cạnh là một tập $\{A,B\}$; thứ tự hai đầu mút không quan trọng.</li>
+  <li><b>Có hướng</b> (directed): mỗi cạnh là một cặp có thứ tự $(A,B)$, khác với $(B,A)$. Đỉnh $A$ gọi là đỉnh đầu và đỉnh $B$ gọi là đỉnh đuôi; cạnh có hướng còn được gọi là cung.</li>
+</ul>
+<p>Hai cạnh có cùng cặp đầu mút gọi là <b>song song</b>; cạnh có hai đầu mút trùng nhau gọi là <b>khuyên</b> (loop). Đồ thị không có cạnh song song và không có khuyên gọi là <b>đồ thị đơn</b>. Khi mỗi cạnh $e$ mang thêm một số thực $w(e)$ ta được <b>đồ thị có trọng số</b>.</p>
+
+<h2>Ba cách biểu diễn</h2>
+<ul>
+  <li><b>Danh sách kề</b> (adjacency list): với mỗi đỉnh $u$, lưu danh sách các đỉnh kề với $u$.</li>
+  <li><b>Ma trận kề</b> (adjacency matrix): ma trận vuông $M$ cấp $n$ với $M_{ij}$ là số cạnh đi từ $x_i$ đến $x_j$; với đồ thị đơn các phần tử chỉ nhận giá trị $0$ hoặc $1$.</li>
+  <li><b>Danh sách cạnh</b> (edge list): danh sách các cặp $(u,v)$, kèm trọng số nếu có.</li>
+</ul>
+<span class="caption" id="table-1-1"><a class="caption-label" href="#table-1-1">Bảng 1-1</a>: So sánh ba cách biểu diễn đồ thị</span>
+<div class="table-wrapper"><table>
+<thead><tr><th>Biểu diễn</th><th>Bộ nhớ</th><th>Kiểm tra cạnh $uv$</th><th>Liệt kê láng giềng của $u$</th></tr></thead>
+<tbody>
+<tr><td>Danh sách kề</td><td>$O(n+m)$</td><td>$O(\deg u)$</td><td>$O(\deg u)$</td></tr>
+<tr><td>Ma trận kề</td><td>$O(n^2)$</td><td>$O(1)$</td><td>$O(n)$</td></tr>
+<tr><td>Danh sách cạnh</td><td>$O(m)$</td><td>$O(m)$</td><td>$O(m)$</td></tr>
+</tbody>
+</table></div>
+<p>Đồ thị thưa ($m\ll n^2$) nên dùng danh sách kề, vì phần lớn thuật toán duyệt chỉ cần liệt kê láng giềng. Đồ thị dày, hoặc bài toán cần tra cạnh liên tục (Floyd–Warshall), phù hợp với ma trận kề. Kruskal chỉ cần danh sách cạnh vì nó sắp xếp toàn bộ cạnh theo trọng số.</p>
+<p>Ma trận kề còn có một tính chất đại số: phần tử $(M^k)_{ij}$ bằng số cách đi (walk) độ dài $k$ từ $x_i$ đến $x_j$ (xem <a href="paths-connectivity.html">mục 1.1</a>).</p>
+
+<h2>Phòng thí nghiệm đồ thị</h2>
+<p>Công cụ dưới đây nhận danh sách cạnh và in ra mọi biểu diễn, bậc của từng đỉnh và lũy thừa ma trận kề. Dữ liệu mẫu là ví dụ Euler gồm $9$ cạnh đã dùng trên lớp, trong đó có hai cạnh song song $DH$.</p>
+<div class="tool" id="lab">
+  <h4>Sửa cạnh và xem các biểu diễn</h4>
+  <div class="row">
+    <div>
+      <textarea id="lab-in" aria-label="Danh sách cạnh" spellcheck="false">A B
+B C
+C A
+C D
+C H
+D G
+G H
+D H
+D H</textarea>
+      <label><input type="checkbox" id="lab-dir"> Có hướng (u → v)</label>
+      <label>Lũy thừa k: <input type="number" id="lab-k" min="1" max="8" value="2" style="width:64px"></label>
+      <button class="vz-btn" id="lab-go" type="button">Tính lại</button>
+    </div>
+    <div class="out" id="lab-out"></div>
+  </div>
+  <p class="tiny">Mỗi dòng một cạnh “u v”. Với đồ thị vô hướng, khuyên đóng góp $1$ vào đường chéo ma trận kề và $2$ vào bậc.</p>
+</div>
+
+<h2>Cài đặt</h2>
+<p>Đề thi cho đỉnh là chuỗi hoặc số bất kỳ, nên mọi biểu diễn dưới đây dùng dict với đỉnh là khóa. Khi cần ma trận, ta đánh số tạm các đỉnh bằng <code>enumerate</code> rồi ánh xạ ngược lại.</p>
+<figure class="listing" id="listing-1-1"><pre><code data-code="repr"></code></pre><figcaption><span class="caption"><a class="caption-label" href="#listing-1-1">Đoạn mã 1-1</a>: Chuyển đổi giữa các biểu diễn, bậc, lũy thừa ma trận và kiểm tra hai phía</span></figcaption></figure>
+<div class="note"><h4 class="note-title">Giải thích mã</h4>
+<ul>
+<li><code>edges_to_adj</code> thêm cả hai chiều cho cạnh vô hướng; khuyên $u=v$ xuất hiện hai lần trong <code>adj[u]</code> nên đóng góp $2$ vào bậc, khớp với quy ước ở trên.</li>
+<li><code>to_matrix</code> dùng <code>+=</code> thay cho <code>= 1</code> để đếm đúng cạnh song song.</li>
+<li><code>count_walks</code> dùng lũy thừa nhanh (bình phương liên tiếp), tốn $O(n^3\log k)$ thay vì $O(kn^3)$ của cách nhân từng bước.</li>
+</ul></div>
+
+<div class="jumps" data-ex="ex-repr"></div>
+</main>
+<script src="../assets/js/book.js"></script>
+</body>
+</html>

@@ -1,0 +1,76 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ford–Fulkerson - Ôn tập đồ thị MTH50</title>
+<script>(function(){var h=document.documentElement,t;try{t=localStorage.getItem('mth50-theme')||'default_theme';}catch(e){t='default_theme';}if(t==='default_theme')t=matchMedia('(prefers-color-scheme: dark)').matches?'navy':'light';h.className=t+' js';})();</script>
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/variables.css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/general.css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/chrome.css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/print.css" media="print">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/fonts.css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/highlight.css" id="highlight-css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/tomorrow-night.css" id="tomorrow-night-css" disabled>
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/ayu-highlight.css" id="ayu-highlight-css" disabled>
+<link rel="stylesheet" href="../assets/vendor/rust-book/ferris.css">
+<link rel="stylesheet" href="../assets/vendor/rust-book/listing.css">
+<link rel="stylesheet" href="../assets/vendor/rust-book/caption.css">
+<link rel="stylesheet" href="../assets/vendor/rust-book/semantic-notes.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<link rel="stylesheet" href="../assets/css/site.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+<script defer src="../assets/vendor/highlightjs/highlight.js"></script>
+<script defer src="../assets/js/content.js"></script>
+<script defer src="../assets/js/quiz-data.js"></script>
+<script defer src="../assets/js/trace-data.js"></script>
+<script defer src="../assets/js/trace.js"></script>
+<script defer src="../assets/js/quiz.js"></script>
+<script defer src="../assets/js/app.js"></script>
+</head>
+<body>
+<main>
+<h1>Ford–Fulkerson</h1>
+
+<h2>Thuật toán</h2>
+<p>Ford–Fulkerson là phương pháp tăng luồng được mô tả ở <a href="flow-networks.html">chương trước</a>, với việc tìm đường tăng luồng bằng <b>DFS</b> trên đồ thị thặng dư. Thứ tự duyệt các cung kề quyết định đường nào được chọn, nên các bước trung gian phụ thuộc vào thứ tự đó, còn giá trị luồng cuối cùng thì không.</p>
+<div class="note pseudo"><h4 class="note-title">Ford–Fulkerson$(G,s,t)$</h4>
+<ol>
+<li>Khởi tạo đồ thị thặng dư $G_f$ bằng $G$ (cung ngược có sức chứa $0$); $\text{flow}\leftarrow0$.</li>
+<li>Dùng DFS tìm một đường $P$ từ $s$ đến $t$ chỉ đi qua các cung có $c_f>0$. Nếu không có, dừng.</li>
+<li>$b\leftarrow\min_{(u,v)\in P}c_f(u,v)$.</li>
+<li>Với mỗi cung $(u,v)\in P$: $c_f(u,v)\leftarrow c_f(u,v)-b$ và $c_f(v,u)\leftarrow c_f(v,u)+b$.</li>
+<li>$\text{flow}\leftarrow\text{flow}+b$; quay lại bước 2.</li>
+</ol></div>
+<figure class="fig trace" id="figure-8-1" data-trace="ff"><figcaption><span class="caption"><a class="caption-label" href="#figure-8-1">Hình 8-1</a>: Theo dõi <code>max_flow</code> với DFS (Ford–Fulkerson)</span></figcaption></figure>
+
+<h2>Phân tích</h2>
+<div class="note"><h4 class="note-title">Độ phức tạp</h4>
+<p>Với sức chứa nguyên, mỗi đường tăng luồng làm tăng giá trị luồng ít nhất $1$, nên số vòng lặp tối đa là $|f^{*}|$; mỗi vòng DFS tốn $O(n+m)=O(m)$ nếu mọi đỉnh đều có cạnh. Do đó thời gian là $O\bigl(m\,|f^{*}|\bigr)$. Đây là thời gian <b>giả đa thức</b>: nó phụ thuộc vào giá trị của sức chứa, không chỉ kích thước đồ thị.</p></div>
+<div class="note"><h4 class="note-title">Trường hợp xấu</h4>
+<p>Xét mạng gồm $s\to a$, $s\to b$, $a\to t$, $b\to t$ mỗi cung có sức chứa $M$ lớn và cung $a\to b$ có sức chứa $1$. Nếu DFS luôn chọn đường $s\to a\to b\to t$ rồi đường $s\to b\to a\to t$ (qua cung ngược), mỗi vòng chỉ tăng được $1$ đơn vị và thuật toán cần $2M$ vòng thay vì $2$. Với sức chứa không nguyên, thuật toán thậm chí có thể không dừng. Edmonds–Karp loại bỏ hiện tượng này bằng cách chọn đường ngắn nhất.</p></div>
+
+<h2>Cài đặt</h2>
+<p>Hàm <code>max_flow</code> dưới đây dùng chung cho Ford–Fulkerson và Edmonds–Karp; tham số <code>bfs=False</code> chọn duyệt kiểu ngăn xếp.</p>
+<figure class="listing" id="listing-8-1"><pre><code data-code="flow"></code></pre><figcaption><span class="caption"><a class="caption-label" href="#listing-8-1">Đoạn mã 8-1</a>: Luồng cực đại, lát cắt cực tiểu và ghép cặp trên đồ thị hai phía</span></figcaption></figure>
+<div class="note"><h4 class="note-title">Giải thích mã</h4>
+<ul>
+<li><code>capacity[u][v]</code> là dict hai tầng; đỉnh có thể là số, chuỗi hay tuple. Hàm không sửa <code>capacity</code> mà làm việc trên bản sao <code>res</code>.</li>
+<li>Vòng <code>for u in capacity</code> bổ sung cung ngược với sức chứa $0$ để mọi cung $(u,v)$ đều có $(v,u)$ trong <code>res</code>; nhờ vậy bước cập nhật <code>res[v][u] += b</code> không bao giờ gặp khóa thiếu.</li>
+<li><code>par</code> vừa là bảng cha để truy vết đường đi, vừa là tập đỉnh đã thăm.</li>
+<li>Hàm trả về <code>res</code> để <code>min_cut</code> dùng lại: tập đỉnh còn tới được từ $s$ trong <code>res</code> là phía $S$ của lát cắt cực tiểu.</li>
+</ul></div>
+<div class="note"><h4 class="note-title">Lỗi thường gặp</h4>
+<ul>
+<li>Đánh dấu đã thăm theo <i>cạnh</i> thay vì theo <i>đỉnh</i> trong DFS làm tăng thời gian mỗi vòng.</li>
+<li>Dùng đệ quy cho DFS trên đồ thị lớn gây tràn ngăn xếp; bản trên dùng ngăn xếp tường minh.</li>
+<li>Lấy giá trị luồng bằng tổng sức chứa các cung ra khỏi $s$: đó chỉ là chặn trên.</li>
+</ul></div>
+
+<div class="quiz" data-bank="ford-fulkerson"></div>
+<div class="jumps" data-ex="ex-flow"></div>
+</main>
+<script src="../assets/js/book.js"></script>
+</body>
+</html>

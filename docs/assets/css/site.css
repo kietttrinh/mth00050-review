@@ -1,0 +1,206 @@
+/* Site stylesheet.
+ *
+ * Layout, themes, typography, tables, notes and code blocks come from the unmodified
+ * stylesheets in assets/vendor (mdBook, MPL-2.0; rust-book, MIT OR Apache-2.0).
+ * This file only adds what the review site needs on top of them, written against the
+ * same CSS variables so that all five upstream themes apply. See assets/vendor/NOTICES.md. */
+
+/* ------------------------------------------------------------------ */
+/* Variables derived from the upstream theme variables                 */
+/* ------------------------------------------------------------------ */
+:root {
+  --surface: var(--bg);
+  --soft: var(--quote-bg);
+  --line: var(--table-border-color);
+  --muted: var(--searchresults-header-fg);
+  --accent: var(--links);
+  --accent-soft: var(--quote-bg);
+  --grid: var(--quote-border);
+  --on-accent: #ffffff;
+  --ok: #2b8a3e;
+  --bad: #c92a2a;
+  --hot: #d9480f;
+}
+html.coal, html.navy, html.ayu {
+  --ok: #5fbf7a;
+  --bad: #ff7b72;
+  --hot: #f0a04b;
+  --on-accent: #0f1115;
+}
+
+/* ------------------------------------------------------------------ */
+/* Text-level helpers                                                  */
+/* ------------------------------------------------------------------ */
+.tiny { font-size: .85em; color: var(--muted); }
+.ok { color: var(--ok); font-weight: 700; }
+.bad { color: var(--bad); font-weight: 700; }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Notes replace every call-out box: same look as an upstream blockquote, plain bold title. */
+.note > h4.note-title { margin: 1em 0 .4em; font-size: 1.05em; }
+.note > h4.note-title + p, .note > h4.note-title + ul, .note > h4.note-title + ol { margin-top: .4em; }
+.note ol, .note ul { padding-inline-start: 1.6em; }
+
+/* Captions (Listing / Table / Figure) follow the rust-book convention: small bold label that links to itself. */
+span.caption { display: block; margin: .6em 0 .3em; }
+figure { margin: 1.4em 0; }
+figure > figcaption { margin-top: .3em; }
+figure.fig { text-align: center; }
+figure.fig svg { max-width: 100%; height: auto; }
+figure.listing > pre { margin-bottom: 0; }
+a.caption-label { font-weight: 600; }
+
+/* Tables: upstream styles them through thead/tbody; add overflow handling and optional alignments. */
+.table-wrapper { position: relative; overflow-x: auto; margin: 1em 0; }
+.table-wrapper > table { font-size: .93em; }
+table td, table th { vertical-align: top; text-align: left; }
+table th { padding: 3px 20px; }
+table tbody th { background: var(--table-header-bg); }
+table.legend td { vertical-align: middle; }
+table.legend td:first-child { text-align: center; width: 130px; }
+
+details.proof { border-top: 1px solid var(--line); padding: 10px 0; }
+details.proof > summary { cursor: pointer; font-weight: 600; }
+details.proof > div { padding: 6px 0 4px 18px; }
+
+.jumps { margin: 22px 0 4px; font-size: .92em; }
+
+/* ------------------------------------------------------------------ */
+/* Code blocks                                                         */
+/* ------------------------------------------------------------------ */
+pre > code.hljs { padding: 1rem; }
+pre > .buttons button { display: inline-flex; align-items: center; justify-content: center; vertical-align: top; }
+pre > .buttons .fa-svg { font-size: 20px; line-height: 1; }
+pre > .buttons .fa-svg svg { margin: 0; }
+pre > .buttons button.clip-button::before { margin-top: 1px; }
+/* Code that is deliberately wrong gets the chili marker (see the legend in the foreword). */
+html.light .does_not_compile, html.light .panics, html.light .not_desired_behavior,
+html.rust .does_not_compile, html.rust .panics, html.rust .not_desired_behavior { background: #fff1f1; }
+html.coal .does_not_compile, html.coal .panics, html.coal .not_desired_behavior,
+html.navy .does_not_compile, html.navy .panics, html.navy .not_desired_behavior,
+html.ayu .does_not_compile, html.ayu .panics, html.ayu .not_desired_behavior { background: #501f21; }
+.chili { position: relative; display: inline-block; line-height: 0; }
+.chili img { display: block; }
+.chili .mark { position: absolute; left: -.15em; top: -.25em; font: 700 1.5em/1 "Open Sans", sans-serif; color: var(--fg); }
+pre .ferris-container .chili img { width: 4em; height: auto; }
+.ferris-explain { width: 56px; height: auto; margin: 4px auto; }
+
+/* ------------------------------------------------------------------ */
+/* Quiz: collapsed box with a Start button (after the rust-book quizzes) */
+/* ------------------------------------------------------------------ */
+.quiz { margin: 2em 0; border: 2px solid var(--icons); border-radius: 4px; padding: 14px 24px 18px; background: var(--bg); }
+.quiz .qhead { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 14px; }
+.quiz .qtitle { font-weight: 700; font-size: 1.25em; }
+.quiz .qcount { color: var(--fg); }
+.quiz button.qbtn, .quiz button.qopt { font: inherit; color: var(--fg); background: var(--quote-bg); border: 1px solid var(--icons); border-radius: 4px; padding: 3px 10px; cursor: pointer; }
+.quiz button.qbtn:hover:not(:disabled), .quiz button.qopt:hover:not(:disabled) { background: var(--theme-hover); }
+.quiz .qtools { margin: 12px 0 0; display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.quiz .qscore { font-variant-numeric: tabular-nums; }
+.quiz .qitem { margin-top: 1.4em; padding-top: 1em; border-top: 1px solid var(--line); }
+.quiz .qitem:first-of-type { border-top: 0; padding-top: 0; }
+.quiz .qstem { margin: 0 0 .6em; font-weight: 600; }
+.quiz .qopts { list-style: none; margin: 0; padding: 0; }
+.quiz .qopts li { margin: 0 0 6px; }
+.quiz button.qopt { display: block; width: 100%; text-align: left; line-height: 1.45; padding: 6px 12px; }
+.quiz button.qopt:disabled { cursor: default; opacity: 1; }
+.quiz button.qopt.right { border-color: var(--ok); border-width: 2px; }
+.quiz button.qopt.wrong { border-color: var(--bad); border-width: 2px; }
+.quiz .qwhy { margin: 2px 0 6px 12px; padding: 4px 10px; font-size: .92em; border-inline-start: 3px solid var(--line); }
+.quiz .qwhy[hidden] { display: none; }
+.qbar { display: block; width: 140px; height: 8px; background: var(--quote-bg); border: 1px solid var(--line); }
+.qbar > span { display: block; height: 100%; background: var(--ok); }
+.qsum { font-size: .93em; }
+
+/* ------------------------------------------------------------------ */
+/* Step viewer: code with line markers, one state card per step         */
+/* (layout idea after the Aquascope interpreter used by the Brown book) */
+/* ------------------------------------------------------------------ */
+.trace { margin: 1.6em 0; }
+.trace-box { border: 1px dashed var(--icons); background: var(--bg); }
+figure.fig.trace, figure.fig.trace > figcaption, .trace-box { text-align: left; }
+.trace-code pre { margin: 0; }
+.trace-code code.hljs { padding: .8rem 1rem; white-space: pre; }
+.trace .tl { display: block; min-height: 1.35em; }
+.trace .tl.on { background: var(--search-mark-bg); }
+.step-marker { display: inline-block; margin-inline-start: .8em; padding: 0 4px; border: 1px solid var(--fg); border-radius: 4px; background: var(--bg); color: var(--fg); font: 500 .75em/1.5 var(--mono-font); cursor: pointer; user-select: none; }
+.step-marker.on { background: var(--fg); color: var(--bg); }
+.trace-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 8px 12px; border-top: 1px dashed var(--icons); }
+.trace-ctl button { font: inherit; font-size: .85em; color: var(--fg); background: var(--quote-bg); border: 1px solid var(--icons); border-radius: 4px; padding: 2px 10px; cursor: pointer; }
+.trace-ctl button:hover { background: var(--theme-hover); }
+.trace-ctl .cnt { margin-inline-start: auto; font-size: .85em; font-variant-numeric: tabular-nums; }
+.trace-view { display: flex; flex-wrap: wrap; gap: 8px 16px; padding: 8px 12px 4px; border-top: 1px dashed var(--icons); }
+.trace-graph { flex: 1 1 340px; min-width: 260px; }
+.trace-graph svg { display: block; width: 100%; height: auto; }
+.trace-now { flex: 1 1 260px; min-width: 220px; font-size: .92em; }
+.trace-now p { margin: .3em 0; }
+.trace-steps { display: flex; gap: 10px; overflow-x: auto; padding: 10px 12px 12px; border-top: 1px dashed var(--icons); }
+.step { flex: none; border: 1px dashed var(--icons); padding: 4px 8px 6px; cursor: pointer; font-size: .85em; max-width: 300px; }
+.step.on { outline: 2px solid var(--links); outline-offset: 1px; }
+.step .step-label { display: inline-block; margin-bottom: 4px; padding: 0 4px; border: 1px solid var(--fg); border-radius: 4px; font: 500 .85em/1.5 var(--mono-font); }
+table.locals { margin: 0; border-collapse: separate; border-spacing: 0 2px; }
+table.locals td { padding: 0 6px; border: 1px solid var(--fg); font: 500 .85em/1.5 var(--mono-font); background: var(--bg); white-space: pre-wrap; }
+table.locals td.name { border-right: 0; text-align: right; }
+table.locals td.val { border-left: 0; text-align: left; }
+table.locals td.hot { background: var(--search-mark-bg); }
+table.locals td.val { padding: 0 6px; }
+table.locals td.val > table.inner { margin: 2px 0; }
+table.locals td.val > table.inner td { padding: 0 4px; text-align: center; }
+.trace-notes { margin: 0; padding: 8px 12px 8px 2.4em; border-top: 1px dashed var(--icons); font-size: .88em; }
+.trace-tabs { display: flex; flex-wrap: wrap; gap: 6px; padding: 8px 12px; border-bottom: 1px dashed var(--icons); }
+.trace-tabs button { font: inherit; font-size: .85em; color: var(--fg); background: var(--quote-bg); border: 1px solid var(--icons); border-radius: 4px; padding: 2px 10px; cursor: pointer; }
+.trace-tabs button.on { background: var(--fg); color: var(--bg); }
+
+/* SVG graphs (shared by the step viewer and the static figures) */
+.ed path, .gsvg line, .gsvg path { stroke: var(--muted); stroke-width: 2; fill: none; }
+.ed polygon { fill: var(--muted); }
+.ed .el { font: 600 12px "Open Sans", sans-serif; fill: var(--fg); paint-order: stroke; stroke: var(--bg); stroke-width: 4px; stroke-linejoin: round; }
+.ed.pick path { stroke: var(--ok); stroke-width: 4; } .ed.pick polygon { fill: var(--ok); }
+.ed.path path { stroke: var(--links); stroke-width: 5; } .ed.path polygon { fill: var(--links); }
+.ed.cand path { stroke: var(--hot); stroke-width: 3; stroke-dasharray: 6 4; } .ed.cand polygon { fill: var(--hot); }
+.ed.rej path { stroke: var(--bad); stroke-dasharray: 3 5; opacity: .7; } .ed.rej polygon { fill: var(--bad); }
+.ed.dim { opacity: .22; }
+.nd circle, .gsvg circle { fill: var(--bg); stroke: var(--fg); stroke-width: 2; }
+.nd .nt, .gsvg text { font: 700 14px "Open Sans", sans-serif; fill: var(--fg); text-anchor: middle; }
+.nd .ns { font: 700 12px var(--mono-font); fill: var(--hot); }
+.nd.cur circle { fill: var(--hot); stroke: var(--hot); } .nd.cur .nt { fill: var(--on-accent); }
+.nd.fix circle { fill: var(--links); stroke: var(--links); } .nd.fix .nt { fill: var(--on-accent); }
+.nd.q circle { fill: var(--quote-bg); stroke: var(--links); }
+.nd.seen circle { fill: var(--quote-bg); stroke: var(--ok); }
+.nd.src circle { stroke: var(--ok); stroke-width: 4; }
+.nd.gone { opacity: .15; }
+.gsvg .br { stroke: var(--bad); stroke-width: 3.5; }
+.gsvg .cv circle { stroke: var(--hot); stroke-width: 3.5; }
+.gsvg .hl circle { fill: var(--quote-bg); stroke: var(--links); }
+.gsvg .lbl { font-weight: 400; font-size: 12px; fill: var(--muted); }
+
+/* ------------------------------------------------------------------ */
+/* Interactive tools and exercise tables                               */
+/* ------------------------------------------------------------------ */
+.tool { border: 1px solid var(--line); padding: 12px 16px; margin: 1.4em 0; background: var(--bg); }
+.tool h4 { margin: 0 0 8px; font-size: 1em; }
+.tool .row { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-start; }
+.tool textarea { width: 230px; min-height: 170px; font: 500 13px/1.5 var(--mono-font); background: var(--quote-bg); color: var(--fg); border: 1px solid var(--line); padding: 8px; }
+.tool select, .tool input[type=number] { font: inherit; padding: 3px 8px; border: 1px solid var(--line); background: var(--bg); color: var(--fg); }
+.tool .out { flex: 1; min-width: 260px; overflow-x: auto; font-size: .9em; }
+.tool label { display: block; font-size: .92em; margin: 6px 0; }
+.verdict { font-weight: 700; padding: 8px 12px; background: var(--quote-bg); margin-top: 8px; }
+.ex { border-top: 1px solid var(--line); padding-top: 6px; margin-top: 1.8em; scroll-margin-top: 60px; }
+.ex.flash { animation: fl 1.6s ease-out; }
+@keyframes fl { 0% { background: var(--quote-bg); } 100% { background: transparent; } }
+.pats { margin: .4em 0 .8em; padding-left: 1.2em; font-size: .95em; }
+.more { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: .9em; margin: 6px 0 10px; }
+.badge { font-weight: 700; }
+.badge.de { color: var(--ok); } .badge.tb { color: var(--hot); } .badge.kh { color: var(--bad); }
+.xt td:first-child, .xt th:first-child { width: 34px; text-align: center; }
+.xt tr.done td { opacity: .55; }
+.xt tr.done td:nth-child(2) { text-decoration: line-through; }
+.back { font-size: .9em; margin: 4px 0 0; }
+.coding { border: 1px solid var(--line); margin: 1.2em 0; }
+.coding > header { padding: 8px 14px; background: var(--quote-bg); border-bottom: 1px solid var(--line); display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.coding .body { padding: 6px 16px 12px; }
+
+@media only screen and (max-width: 620px) {
+  .menu-title { font-size: 1.1rem; }
+  .quiz { padding: 12px 14px 16px; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }

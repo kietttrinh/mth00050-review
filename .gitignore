@@ -1,0 +1,16 @@
+# OS and editor
+.DS_Store
+.vscode/
+.idea/
+
+# Python and notebooks
+.ipynb_checkpoints/
+__pycache__/
+.venv/
+.pytest_cache/
+
+# Local tooling and private notes
+.claude/
+.ai/
+CLASS_NOTES.md
+KNOWLEDGE.md

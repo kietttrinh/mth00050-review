@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Dijkstra - Ôn tập đồ thị MTH50</title>
+<script>(function(){var h=document.documentElement,t;try{t=localStorage.getItem('mth50-theme')||'default_theme';}catch(e){t='default_theme';}if(t==='default_theme')t=matchMedia('(prefers-color-scheme: dark)').matches?'navy':'light';h.className=t+' js';})();</script>
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/variables.css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/general.css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/chrome.css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/print.css" media="print">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/fonts.css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/highlight.css" id="highlight-css">
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/tomorrow-night.css" id="tomorrow-night-css" disabled>
+<link rel="stylesheet" href="../assets/vendor/mdbook/css/ayu-highlight.css" id="ayu-highlight-css" disabled>
+<link rel="stylesheet" href="../assets/vendor/rust-book/ferris.css">
+<link rel="stylesheet" href="../assets/vendor/rust-book/listing.css">
+<link rel="stylesheet" href="../assets/vendor/rust-book/caption.css">
+<link rel="stylesheet" href="../assets/vendor/rust-book/semantic-notes.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.css">
+<link rel="stylesheet" href="../assets/css/site.css">
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/katex.min.js"></script>
+<script defer src="https://cdnjs.cloudflare.com/ajax/libs/KaTeX/0.16.9/contrib/auto-render.min.js"></script>
+<script defer src="../assets/vendor/highlightjs/highlight.js"></script>
+<script defer src="../assets/js/content.js"></script>
+<script defer src="../assets/js/quiz-data.js"></script>
+<script defer src="../assets/js/trace-data.js"></script>
+<script defer src="../assets/js/trace.js"></script>
+<script defer src="../assets/js/quiz.js"></script>
+<script defer src="../assets/js/app.js"></script>
+</head>
+<body>
+<main>
+<h1>Dijkstra</h1>
+
+<h2>Điều kiện và ý tưởng</h2>
+<p>Thuật toán Dijkstra giải bài toán đường đi ngắn nhất từ một nguồn $s$ khi <b>mọi trọng số $w(u,v)\ge0$</b>. Thuật toán duy trì một tập $S$ các đỉnh đã <b>cố định</b> (nhãn $d[v]$ đã bằng $\delta(s,v)$) và lặp:</p>
+<div class="note pseudo"><h4 class="note-title">Dijkstra$(G,s)$</h4>
+<ol>
+<li>$d[v]\leftarrow\infty$, $p[v]\leftarrow\text{null}$ với mọi $v$; $d[s]\leftarrow0$; $S\leftarrow\varnothing$.</li>
+<li>Chừng nào $S\neq V$: chọn $u\notin S$ có $d[u]$ nhỏ nhất và đặt $S\leftarrow S\cup\{u\}$.</li>
+<li>Với mỗi cung $(u,v)$ có $v\notin S$: nếu $d[u]+w(u,v)&lt;d[v]$ thì $d[v]\leftarrow d[u]+w(u,v)$ và $p[v]\leftarrow u$.</li>
+</ol></div>
+<p>Khi cần một đích duy nhất, có thể dừng ngay khi đích được chọn ở bước 2. Mảng $p$ (đỉnh cha, “Previous”) cho phép dựng lại đường đi bằng cách lần ngược từ đích về nguồn.</p>
+
+<h2>Ví dụ nhỏ: bảng ba cột</h2>
+<p>Đồ thị có bốn đỉnh $A,B,C,D$ với các cạnh $AB=3$, $AD=1$, $DB=1$, $DC=4$; nguồn là $A$. Bảng của slide gồm ba cột (Vertex, Distance, Previous) và hai tập Unvisited, Visited.</p>
+<span class="caption" id="table-3-2"><a class="caption-label" href="#table-3-2">Bảng 3-2</a>: Bảng ba cột của Dijkstra trên đồ thị bốn đỉnh</span>
+<div class="table-wrapper"><table>
+<thead><tr><th>Bước</th><th>Đỉnh được chọn</th><th>Cập nhật</th><th>$d(B),p(B)$</th><th>$d(C),p(C)$</th><th>$d(D),p(D)$</th></tr></thead>
+<tbody>
+<tr><td>0</td><td>—</td><td>khởi tạo, $d(A)=0$</td><td>$\infty,-$</td><td>$\infty,-$</td><td>$\infty,-$</td></tr>
+<tr><td>1</td><td>$A$</td><td>$B$: $0+3=3$; $D$: $0+1=1$</td><td>$3,A$</td><td>$\infty,-$</td><td>$1,A$</td></tr>
+<tr><td>2</td><td>$D$</td><td>$B$: $1+1=2&lt;3$; $C$: $1+4=5$</td><td>$2,D$</td><td>$5,D$</td><td>$1,A$</td></tr>
+<tr><td>3</td><td>$B$</td><td>không cải thiện được đỉnh nào</td><td>$2,D$</td><td>$5,D$</td><td>$1,A$</td></tr>
+<tr><td>4</td><td>$C$</td><td>—</td><td>$2,D$</td><td>$5,D$</td><td>$1,A$</td></tr>
+</tbody>
+</table></div>
+<p>Kết quả: $A\to D\to B$ có độ dài $2$ ngắn hơn cạnh trực tiếp $AB=3$, và $A\to D\to C$ có độ dài $5$.</p>
+
+<h2>Ví dụ trên lớp: đồ thị mười đỉnh</h2>
+<p>Bảng trên lớp mỗi hàng ghi nhãn sau một lần chọn; mỗi ô là cặp (khoảng cách, đỉnh cha), dấu $\ast$ đánh dấu ô nhỏ nhất của hàng (đỉnh được chọn và cố định), và “—” nghĩa là đỉnh đã cố định. Hàng thứ $i$ là nhãn sau khi cập nhật bởi đỉnh được chọn ở hàng $i-1$. Minh họa dưới đây tái hiện đúng bảng đó theo từng bước, từ nguồn $A$ đến đích $G$.</p>
+<figure class="fig trace" id="figure-3-1" data-trace="dijkstra"><figcaption><span class="caption"><a class="caption-label" href="#figure-3-1">Hình 3-1</a>: Theo dõi <code>dijkstra</code> trên đồ thị mười đỉnh: nguồn $A$, đích $G$</span></figcaption></figure>
+<p>Kết quả: lần ngược theo đỉnh cha, $G\leftarrow H\leftarrow J\leftarrow B\leftarrow A$, nên đường đi ngắn nhất là $A\to B\to J\to H\to G$ với độ dài $5+2+3+6=16$. Khoảng cách từ $A$ đến các đỉnh còn lại là $C:2$, $D:4$, $B:5$, $J:7$, $E:9$, $H:10$, $I:11$, $F:15$. Vì $G$ là đỉnh được chọn cuối cùng nên ở ví dụ này không thể dừng sớm.</p>
+
+<h2>Phân tích</h2>
+<div class="note"><h4 class="note-title">Tính đúng đắn</h4>
+<p>Bất biến: mọi đỉnh trong $S$ có $d[v]=\delta(s,v)$. Giả sử $u\notin S$ có nhãn nhỏ nhất. Mọi đường đi từ $s$ đến $u$ phải rời $S$ tại một cung $(x,y)$ với $y\notin S$; do $d[y]\ge d[u]$ theo cách chọn $u$ và phần còn lại của đường đi có trọng số không âm, độ dài đường đi này không nhỏ hơn $d[u]$. Vậy $d[u]=\delta(s,u)$ và bất biến được giữ khi thêm $u$ vào $S$. Điều kiện $w\ge0$ chỉ được dùng ở bước “phần còn lại không âm”.</p></div>
+<div class="note"><h4 class="note-title">Phản ví dụ với cạnh âm</h4>
+<p>Xét $s\to a$ có trọng số $2$, $s\to b$ có trọng số $3$ và $b\to a$ có trọng số $-2$. Dijkstra cố định $a$ với $d[a]=2$ trước khi xét $b$, nhưng đường $s\to b\to a$ chỉ dài $1$. Giả định “đã cố định thì không đổi” bị phá vỡ, nên thuật toán trả kết quả sai; với dữ liệu có cạnh âm phải dùng Bellman–Ford.</p></div>
+<p>Phản ví dụ này có thể kiểm tra bằng bản $O(n^2)$ ở Đoạn mã 3-1, bản không bao giờ cập nhật đỉnh đã cố định:</p>
+<pre><code class="not_desired_behavior">g = {'s': [('a', 2), ('b', 3)], 'a': [], 'b': [('a', -2)]}
+dist, _ = dijkstra_table(g, 's')
+print(dist['a'])    # prints 2, but the path s -> b -> a has length 1</code></pre>
+<p>Bản dùng heap trong cùng đoạn mã tình cờ cho đáp án đúng ở ví dụ này, vì nó cho phép đưa một đỉnh trở lại heap. Không được dựa vào điều đó: Dijkstra chỉ được chứng minh đúng khi mọi trọng số không âm, và với cạnh âm thời gian chạy của bản heap có thể tăng rất nhanh.</p>
+
+<div class="note"><h4 class="note-title">Độ phức tạp</h4>
+<ul>
+<li><b>Bản mảng.</b> $n$ lần chọn min, mỗi lần quét $O(n)$, cộng tổng chi phí nới lỏng $O(m)$: $O(n^2+m)=O(n^2)$. Phù hợp với đồ thị dày.</li>
+<li><b>Bản heap nhị phân.</b> Mỗi lần nới lỏng thành công đẩy một bản ghi vào heap; có tối đa $m$ bản ghi, mỗi thao tác tốn $O(\log m)=O(\log n)$. Tổng $O\bigl((n+m)\log n\bigr)$. Phù hợp với đồ thị thưa.</li>
+<li>Dòng <code>if du &gt; d[u]: continue</code> loại các bản ghi cũ trong heap; thiếu dòng này thuật toán vẫn đúng nhưng chậm hơn.</li>
+</ul></div>
+
+<h2>Cài đặt</h2>
+<figure class="listing" id="listing-3-1"><pre><code data-code="dijkstra"></code></pre><figcaption><span class="caption"><a class="caption-label" href="#listing-3-1">Đoạn mã 3-1</a>: Dijkstra bằng heap và bản $O(n^2)$ in từng bước khớp với bảng trên lớp</span></figcaption></figure>
+<div class="note"><h4 class="note-title">Giải thích mã</h4>
+<ul>
+<li>Heap chứa bộ ba <code>(khoảng_cách, bộ_đếm, đỉnh)</code>. Bộ đếm phá hòa nên Python không bao giờ phải so sánh hai đỉnh với nhau, tránh <code>TypeError</code> khi đỉnh có kiểu không so sánh được.</li>
+<li>Đỉnh không tới được từ nguồn giữ nguyên nhãn vô cùng; khi đề yêu cầu thì đổi sang <code>None</code> ở bước trả kết quả.</li>
+<li>Mã không sửa <code>graph</code> đầu vào; mọi trạng thái nằm trong <code>d</code> và <code>par</code>.</li>
+</ul></div>
+<div class="note"><h4 class="note-title">Lỗi thường gặp</h4>
+<ul>
+<li>Áp dụng Dijkstra khi có cạnh âm.</li>
+<li>Quên bỏ qua bản ghi cũ trong heap, hoặc cập nhật đỉnh đã cố định.</li>
+<li>Không nêu quy ước phá hòa khi đề yêu cầu một đường đi cụ thể: khi hai đường có cùng độ dài, kết quả phụ thuộc thứ tự duyệt kề.</li>
+</ul></div>
+
+<div class="quiz" data-bank="dijkstra"></div>
+<div class="jumps" data-ex="ex-dijkstra"></div>
+</main>
+<script src="../assets/js/book.js"></script>
+</body>
+</html>
