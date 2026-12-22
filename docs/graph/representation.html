@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="../assets/img/chili.png">
+<link rel="apple-touch-icon" href="../assets/img/chili.png">
 <title>Đồ thị và cách biểu diễn - Ôn tập đồ thị MTH50</title>
 <script>(function(){var h=document.documentElement,t;try{t=localStorage.getItem('mth50-theme')||'default_theme';}catch(e){t='default_theme';}if(t==='default_theme')t=matchMedia('(prefers-color-scheme: dark)').matches?'navy':'light';h.className=t+' js';})();</script>
 <link rel="stylesheet" href="../assets/vendor/mdbook/css/variables.css">
@@ -62,9 +64,9 @@
 <h2>Phòng thí nghiệm đồ thị</h2>
 <p>Công cụ dưới đây nhận danh sách cạnh và in ra mọi biểu diễn, bậc của từng đỉnh và lũy thừa ma trận kề. Dữ liệu mẫu là ví dụ Euler gồm $9$ cạnh đã dùng trên lớp, trong đó có hai cạnh song song $DH$.</p>
 <div class="tool" id="lab">
-  <h4>Sửa cạnh và xem các biểu diễn</h4>
-  <div class="row">
-    <div>
+  <div class="pt-head">Danh sách cạnh, mỗi dòng một cạnh $u\ v$</div>
+  <div class="row lab-top">
+    <div class="lab-ctl">
       <textarea id="lab-in" aria-label="Danh sách cạnh" spellcheck="false">A B
 B C
 C A
@@ -74,13 +76,14 @@ D G
 G H
 D H
 D H</textarea>
-      <label><input type="checkbox" id="lab-dir"> Có hướng (u → v)</label>
-      <label>Lũy thừa k: <input type="number" id="lab-k" min="1" max="8" value="2" style="width:64px"></label>
+      <label><input type="checkbox" id="lab-dir"> Có hướng ($u \to v$)</label>
+      <label>Lũy thừa $k$: <input type="number" id="lab-k" min="1" max="8" value="2" style="width:64px"></label>
       <button class="vz-btn" id="lab-go" type="button">Tính lại</button>
     </div>
-    <div class="out" id="lab-out"></div>
+    <div class="lab-graph" id="lab-graph"></div>
   </div>
-  <p class="tiny">Mỗi dòng một cạnh “u v”. Với đồ thị vô hướng, khuyên đóng góp $1$ vào đường chéo ma trận kề và $2$ vào bậc.</p>
+  <div class="out" id="lab-out"></div>
+<p class="tiny">Với đồ thị vô hướng, khuyên đóng góp $1$ vào đường chéo ma trận kề và $2$ vào bậc.</p>
 </div>
 
 <h2>Cài đặt</h2>

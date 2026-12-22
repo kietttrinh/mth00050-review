@@ -3,6 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="../assets/img/chili.png">
+<link rel="apple-touch-icon" href="../assets/img/chili.png">
 <title>Bộ công cụ Python - Ôn tập đồ thị MTH50</title>
 <script>(function(){var h=document.documentElement,t;try{t=localStorage.getItem('mth50-theme')||'default_theme';}catch(e){t='default_theme';}if(t==='default_theme')t=matchMedia('(prefers-color-scheme: dark)').matches?'navy':'light';h.className=t+' js';})();</script>
 <link rel="stylesheet" href="../assets/vendor/mdbook/css/variables.css">
@@ -68,6 +70,51 @@
 <h2>Mã minh họa</h2>
 <p>Đoạn mã dưới đây gom các thao tác nền tảng: ba dạng đỉnh, chuyển đổi giữa các dạng dữ liệu vào, và khởi tạo các mảng khoảng cách. Phần chú thích cuối mỗi dòng giải thích lý do chọn cách viết.</p>
 <figure class="listing" id="listing-0-1"><pre><code data-code="toolkit"></code></pre><figcaption><span class="caption"><a class="caption-label" href="#listing-0-1">Đoạn mã 0-1</a>: Các thao tác nền tảng với dict</span></figcaption></figure>
+
+<h2>Vì sao dùng dict thay cho mảng</h2>
+<p>Nhiều tài liệu viết thuật toán đồ thị với mảng: <code>dist = [INF] * n</code>, <code>adj = [[] for _ in range(n)]</code>. Cách viết đó ngầm giả định đỉnh là các số nguyên $0,1,\dots,n-1$. Đề thi thường không cho như vậy: đỉnh có thể là chuỗi (<code>'s'</code>, <code>'a'</code>), số bắt đầu từ $1$, số cách quãng (<code>10</code>, <code>20</code>), hoặc tuple (tọa độ trên lưới). <b>Dict nhận mọi giá trị hashable làm khóa</b>, nên cùng một đoạn mã chạy đúng với tất cả các trường hợp trên, và không cần đổi gì khi đề đổi cách đặt tên đỉnh.</p>
+<p>Hai đoạn mã dưới đây cho thấy mảng hỏng ngay khi đỉnh không phải $0,\dots,n-1$. Cả hai đã được chạy để xác nhận lỗi.</p>
+<pre><code class="panics">graph = {'s': ['a', 'b'], 'a': ['t'], 'b': ['t'], 't': []}
+dist = [INF] * len(graph)
+dist['s'] = 0                  # TypeError: a list needs an int index</code></pre>
+<pre><code class="panics">graph = {1: [2, 3], 2: [4], 3: [4], 4: []}  # vertices from 1
+adj = [[] for _ in range(len(graph))]
+for u in graph: adj[u] = graph[u]               # IndexError at u = 4</code></pre>
+<span class="caption" id="table-0-8"><a class="caption-label" href="#table-0-8">Bảng 0-8</a>: Chuyển mẫu viết bằng mảng sang dict</span>
+<div class="table-wrapper"><table>
+<thead><tr><th>Cần lưu</th><th>Viết bằng mảng</th><th>Viết bằng dict</th></tr></thead>
+<tbody>
+<tr><td>Khoảng cách</td><td><code>dist = [INF] * n</code></td><td><code>dist = {v: INF for v in graph}</code></td></tr>
+<tr><td>Đỉnh cha</td><td><code>par = [-1] * n</code></td><td><code>par = dict.fromkeys(graph)</code> (gốc có cha <code>None</code>)</td></tr>
+<tr><td>Đã thăm</td><td><code>seen = [False] * n</code></td><td><code>seen = set()</code> hoặc <code>v not in par</code></td></tr>
+<tr><td>Danh sách kề</td><td><code>adj = [[] for _ in range(n)]</code></td><td><code>adj = {v: [] for v in V}</code>; với dữ liệu có sẵn dùng <code>normalize(graph)</code></td></tr>
+<tr><td>Cha trong Union–Find</td><td><code>p = list(range(n))</code></td><td><code>p = {x: x for x in V}</code></td></tr>
+<tr><td>Ma trận khoảng cách</td><td><code>d = [[INF] * n for _ in range(n)]</code></td><td><code>d = {u: {v: INF for v in V} for u in V}</code></td></tr>
+<tr><td>Duyệt mọi đỉnh</td><td><code>for v in range(n)</code></td><td><code>for v in graph</code> (hoặc <code>sorted(graph, key=sort_key)</code> nếu cần thứ tự cố định)</td></tr>
+</tbody>
+</table></div>
+<h3>Khi nào vẫn cần chỉ số</h3>
+<p>Có ba trường hợp mà chỉ số nguyên thật sự cần: nhân ma trận kề (đếm đường đi độ dài $k$), quy hoạch động theo tập con bằng bitmask (Held–Karp), và heap cài trên mảng. Khi đó <b>không chuyển cả đồ thị sang mảng từ đầu</b>; chỉ đánh số tạm các đỉnh, tính trên chỉ số, rồi dịch kết quả về đỉnh gốc. Hai hàm dưới đây làm đúng việc đó. Chúng dùng <code>normalize</code> và <code>sort_key</code> của <a href="#listing-0-1">Đoạn mã 0-1</a>, nên đỉnh lẫn số và chuỗi vẫn sắp xếp được.</p>
+<figure class="listing" id="listing-0-2"><pre><code data-code="relabel"></code></pre><figcaption><span class="caption"><a class="caption-label" href="#listing-0-2">Đoạn mã 0-2</a>: Đánh số tạm các đỉnh và dịch kết quả về đỉnh gốc</span></figcaption></figure>
+<p>Ví dụ: chạy BFS bằng mảng trên đồ thị có đỉnh chuỗi rồi dịch về đỉnh gốc cho đúng kết quả của bản dict (<code>None</code> cho đỉnh cô lập <code>'z'</code>).</p>
+<pre><code>def bfs_on_arrays(adj, s, n):                   # a BFS written for vertices 0..n-1
+    dist = [None] * n; dist[s] = 0; q = deque([s])
+    while q:
+        u = q.popleft()
+        for v in adj[u]:
+            if dist[v] is None: dist[v] = dist[u] + 1; q.append(v)
+    return dist
+
+g = {'s': ['a', 'b'], 'a': ['t'], 'b': ['t'], 't': [], 'z': []}
+names, idx, adj = compact(g)                    # names == ['a', 'b', 's', 't', 'z']
+print(restore(names, bfs_on_arrays(adj, idx['s'], len(names))))   # {'a': 1, 'b': 1, 's': 0, 't': 2, 'z': None}</code></pre>
+<div class="note"><h4 class="note-title">Kiểm tra nhanh khi viết mã</h4>
+<ul>
+<li>Không có <code>range(n)</code> chạy trên đỉnh; mảng phụ được khởi tạo theo đỉnh, không theo số đỉnh.</li>
+<li>Kết quả là dict khóa theo đỉnh gốc và có đủ mọi đỉnh, kể cả đỉnh cô lập.</li>
+<li>Không sửa đồ thị vào; thứ tự duyệt cố định khi đề yêu cầu một kết quả cụ thể.</li>
+<li>Cần chỉ số thì đánh số tạm (<code>compact</code>) và dịch ngược (<code>restore</code>), không tự gán chỉ số rải rác trong mã.</li>
+</ul></div>
 
 <div class="note"><h4 class="note-title">Các lỗi thường gặp</h4>
 <ul>

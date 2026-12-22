@@ -722,6 +722,17 @@ flow_node_search: String.raw`def max_flow_node_search(capacity, node_cap, s, t):
         flow += b
     return flow, f, through
 `,
+relabel: String.raw`def compact(graph):                                            # uses normalize and sort_key from Listing 0-1
+    """Relabel arbitrary nodes as 0..n-1 so that lists, matrices and bitmasks can be used."""
+    names = sorted(normalize(graph), key=sort_key)           # fixed order, works for mixed int and str
+    idx = {v: i for i, v in enumerate(names)}                # node -> index
+    adj = [[idx[v] for v in graph.get(u, [])] for u in names]
+    return names, idx, adj
+
+def restore(names, values):
+    """Turn a result indexed by 0..n-1 back into a dict keyed by the original nodes."""
+    return {names[i]: x for i, x in enumerate(values)}
+`,
 };
 
 /* ---------- Exercise banks ---------- */

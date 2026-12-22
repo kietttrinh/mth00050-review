@@ -2,20 +2,15 @@
  *
  * Shows a published Python function next to the state of its variables after each marked line.
  * The data (window.TRACES) is produced by assets/tools/gen_traces.py, which really executes the
- * code under sys.settrace, so every card is a recorded program state and not a hand-made picture.
+ * code under sys.settrace, so every state shown is a recorded program state and not a hand-made picture.
  *
  * Layout idea: the Aquascope interpreter embedded in the Brown edition of the Rust book (code with
- * step markers above one dashed state card per step). This implementation is written for this site. */
+ * step markers, and the program state next to it). This implementation is written for this site:
+ * the graph is drawn on a canvas and animated, and the variables of the current step sit beside it. */
 (function () {
   'use strict';
-  var NS = 'http://www.w3.org/2000/svg', R = 17;
+  var R = 17;
 
-  function S(tag, attrs, parent) {
-    var e = document.createElementNS(NS, tag);
-    for (var k in attrs) e.setAttribute(k, attrs[k]);
-    if (parent) parent.appendChild(e);
-    return e;
-  }
   function H(tag, cls, html, parent) {
     var e = document.createElement(tag);
     if (cls) e.className = cls;
@@ -168,7 +163,7 @@
       return { n: n, e: e, nl: {} };
     },
     flow: function (c) {
-      var res = c.V('res') || {}, par = c.V('par') || {}, n = {}, e = {}, el = {}, G = c.G;
+      var res = c.V('res') || {}, par = c.V('par') || {}, n = {}, e = {}, el = {}, rev = {}, G = c.G;
       G.edges.forEach(function (ed, k) {
         var r = res[ed.u] && res[ed.u][ed.v];
         el[k] = ((r === undefined ? ed.w : ed.w - r)) + '/' + ed.w;
@@ -178,7 +173,7 @@
         var v = 't';
         while (par[v] != null) {
           var u = par[v], fw = edgeIdx(G, u, v);
-          if (fw >= 0) e[fw] = 'path'; else { var bw = edgeIdx(G, v, u); if (bw >= 0) e[bw] = 'cand'; }
+          if (fw >= 0) e[fw] = 'path'; else { var bw = edgeIdx(G, v, u); if (bw >= 0) { e[bw] = 'cand'; rev[bw] = 1; } }
           if (!n[v] || n[v] === 'src') n[v] = n[v] || 'cur';
           v = u;
         }
@@ -186,7 +181,7 @@
         Object.keys(par).forEach(function (v) { n[v] = 'fix'; });
         G.edges.forEach(function (ed, k) { if (par[ed.u] !== undefined && par[ed.v] === undefined) e[k] = 'pick'; });
       }
-      return { n: n, e: e, nl: {}, el: el };
+      return { n: n, e: e, nl: {}, el: el, rev: rev };
     },
     heap: function (c) {
       var a = c.V('a') || [], i = c.V('i'), l = c.V('l'), r = c.V('r'), big = c.V('big'), N = c.V('n'), n = {}, nt = {};
@@ -206,9 +201,400 @@
     }
   };
 
+  /* ------------------------------------------------------------------ canvas graph
+   * Draws the graph on a <canvas> and animates between two recorded states:
+   *   - node and edge colours fade into the new state,
+   *   - a small arrow travels along every edge that was just chosen (in the direction of the move),
+   *   - a pointer glides to the current node and a ring spreads out from it,
+   *   - candidate edges show marching dashes and chosen directed edges show flowing chevrons.
+   * The loop only runs while something moves and while the canvas is on screen. */
+  var REDUCE = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+  var probe = document.createElement('canvas'); probe.width = probe.height = 1;
+  var pctx = probe.getContext('2d');
+
+  function rgba(css) {                       // any CSS colour -> [r, g, b, a]
+    pctx.clearRect(0, 0, 1, 1); pctx.fillStyle = '#000'; pctx.fillStyle = css; pctx.fillRect(0, 0, 1, 1);
+    var d = pctx.getImageData(0, 0, 1, 1).data;
+    return [d[0], d[1], d[2], d[3] / 255];
+  }
+  function css(c, a) { return 'rgba(' + Math.round(c[0]) + ',' + Math.round(c[1]) + ',' + Math.round(c[2]) + ',' + (a == null ? c[3] : c[3] * a) + ')'; }
+  function ease(t) { return t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
+
+  function CanvasGraph(host, G, label) {
+    this.G = G; this.W = 580; this.H = G.h || 310; this.R = R;
+    this.cv = H('canvas', null, null, host);
+    this.cv.setAttribute('role', 'img'); this.cv.setAttribute('aria-label', label);
+    this.cv.style.aspectRatio = this.W + ' / ' + this.H;
+    this.ctx = this.cv.getContext('2d');
+    this.ids = Object.keys(G.nodes);
+    this.nodes = {}; this.edges = []; this.tokens = []; this.rings = [];
+    this.pointer = { x: 0, y: 0, a: 0, id: null };
+    this.cls = { n: {}, e: {} };
+    this.raf = 0; this.last = 0; this.visible = true; this.t0 = performance.now();
+    this.palette();
+    var self = this;
+    G.edges.forEach(function (e) { self.edges.push(self.buildEdge(e)); });
+    this.ids.forEach(function (id) { self.nodes[id] = { fill: null, stroke: null, text: null, sw: 2, alpha: 1, label: '', sub: '' }; });
+    if (window.ResizeObserver) { this.ro = new ResizeObserver(function () { self.resize(); }); this.ro.observe(this.cv); }
+    else { this._rs = function () { self.resize(); }; window.addEventListener('resize', this._rs); }
+    if (window.IntersectionObserver) {
+      this.io = new IntersectionObserver(function (en) { self.visible = en[0].isIntersecting; if (self.visible) self.kick(); });
+      this.io.observe(this.cv);
+    }
+    this.mo = new MutationObserver(function () { self.palette(); self.snapColours(); self.kick(); });
+    this.mo.observe(document.documentElement, { attributes: true, attributeFilter: ['class'] });
+    this.resize();
+  }
+
+  CanvasGraph.prototype.destroy = function () {
+    if (this.raf) cancelAnimationFrame(this.raf);
+    this.raf = 0; this.dead = true;
+    if (this.ro) this.ro.disconnect();
+    if (this.io) this.io.disconnect();
+    if (this.mo) this.mo.disconnect();
+    if (this._rs) window.removeEventListener('resize', this._rs);
+  };
+
+  CanvasGraph.prototype.palette = function () {
+    var cs = getComputedStyle(document.documentElement);
+    function g(n, d) { return rgba(cs.getPropertyValue(n).trim() || d); }
+    this.P = { fg: g('--fg', '#222'), bg: g('--bg', '#fff'), muted: g('--muted', '#777'), ok: g('--ok', '#2b8a3e'), links: g('--links', '#2a5da8'),
+      hot: g('--hot', '#d9480f'), bad: g('--bad', '#c92a2a'), soft: g('--quote-bg', '#f1f1f1'), on: g('--on-accent', '#fff') };
+    this.mono = (cs.getPropertyValue('--mono-font') || 'monospace').trim();
+  };
+
+  CanvasGraph.prototype.resize = function () {
+    var w = this.cv.clientWidth || this.W, dpr = window.devicePixelRatio || 1;
+    this.scale = w / this.W;
+    this.cv.width = Math.round(w * dpr); this.cv.height = Math.round(w * this.H / this.W * dpr);
+    this.ctx.setTransform(this.scale * dpr, 0, 0, this.scale * dpr, 0, 0);
+    this.kick(true);
+  };
+
+  /* Quadratic edge with an arc-length table, so arrows move at constant speed. */
+  CanvasGraph.prototype.buildEdge = function (e) {
+    var N = this.G.nodes, a = N[e.u], b = N[e.v];
+    var mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1;
+    var c = e.curve || 0, cx = mx - dy / L * c, cy = my + dx / L * c;
+    var sl = Math.hypot(cx - a[0], cy - a[1]) || 1, x1 = a[0] + (cx - a[0]) / sl * R, y1 = a[1] + (cy - a[1]) / sl * R;
+    var el = Math.hypot(b[0] - cx, b[1] - cy) || 1, x2 = b[0] - (b[0] - cx) / el * R, y2 = b[1] - (b[1] - cy) / el * R;
+    var pts = [], len = 0, k, prev = null;
+    for (k = 0; k <= 24; k++) {
+      var t = k / 24, u = 1 - t, x = u * u * x1 + 2 * u * t * cx + t * t * x2, y = u * u * y1 + 2 * u * t * cy + t * t * y2;
+      if (prev) len += Math.hypot(x - prev[0], y - prev[1]);
+      pts.push([x, y, len]); prev = [x, y];
+    }
+    return { e: e, p: [x1, y1, cx, cy, x2, y2], pts: pts, len: len, lx: .25 * x1 + .5 * cx + .25 * x2, ly: .25 * y1 + .5 * cy + .25 * y2,
+      col: null, w: 2, label: e.w != null ? String(e.w) : '', cls: '', rev: false };
+  };
+  CanvasGraph.prototype.at = function (E, d) {           // point and direction at distance d from the start
+    var pts = E.pts, i = 1;
+    d = Math.max(0, Math.min(E.len, d));
+    while (i < pts.length - 1 && pts[i][2] < d) i++;
+    var a = pts[i - 1], b = pts[i], s = (b[2] - a[2]) || 1, f = (d - a[2]) / s;
+    return { x: a[0] + (b[0] - a[0]) * f, y: a[1] + (b[1] - a[1]) * f, dx: (b[0] - a[0]) / s, dy: (b[1] - a[1]) / s };
+  };
+
+  var NODE_STYLE = {
+    '': function (P) { return { fill: P.bg, stroke: P.fg, text: P.fg, sw: 2, alpha: 1 }; },
+    cur: function (P) { return { fill: P.hot, stroke: P.hot, text: P.on, sw: 2, alpha: 1 }; },
+    fix: function (P) { return { fill: P.links, stroke: P.links, text: P.on, sw: 2, alpha: 1 }; },
+    q: function (P) { return { fill: P.soft, stroke: P.links, text: P.fg, sw: 3, alpha: 1 }; },
+    seen: function (P) { return { fill: P.soft, stroke: P.ok, text: P.fg, sw: 3, alpha: 1 }; },
+    src: function (P) { return { fill: P.bg, stroke: P.ok, text: P.fg, sw: 4, alpha: 1 }; },
+    gone: function (P) { return { fill: P.bg, stroke: P.fg, text: P.fg, sw: 2, alpha: .15 }; }
+  };
+  var EDGE_STYLE = {
+    '': function (P) { return { col: P.muted, w: 2, a: 1 }; },
+    pick: function (P) { return { col: P.ok, w: 4, a: 1 }; },
+    path: function (P) { return { col: P.links, w: 5, a: 1 }; },
+    cand: function (P) { return { col: P.hot, w: 3, a: 1 }; },
+    rej: function (P) { return { col: P.bad, w: 2, a: .6 }; },
+    dim: function (P) { return { col: P.muted, w: 2, a: .22 }; }
+  };
+
+  /* Targets for the current palette; the drawn values chase them a little each frame. */
+  CanvasGraph.prototype.targets = function () {
+    var self = this, P = this.P;
+    this.ids.forEach(function (id) {
+      var nd = self.nodes[id], st = (NODE_STYLE[self.cls.n[id] || ''] || NODE_STYLE[''])(P);
+      nd.tFill = st.fill.slice(); nd.tStroke = st.stroke.slice(); nd.tText = st.text.slice(); nd.tSw = st.sw; nd.tAlpha = st.alpha;
+    });
+    this.edges.forEach(function (E, k) {
+      var cl = self.cls.e[k] || '', st = (EDGE_STYLE[cl] || EDGE_STYLE[''])(P);
+      E.tCol = st.col.slice(); E.tCol[3] = st.a; E.tW = st.w; E.cls = cl;
+    });
+  };
+  CanvasGraph.prototype.snapColours = function () {
+    this.targets();
+    this.ids.forEach(function (id) { var n = this.nodes[id]; n.fill = n.tFill.slice(); n.stroke = n.tStroke.slice(); n.text = n.tText.slice(); n.sw = n.tSw; n.alpha = n.tAlpha; }, this);
+    this.edges.forEach(function (E) { E.col = E.tCol.slice(); E.w = E.tW; });
+  };
+
+  /* Move to a new state. `p` is what a painter returned; `animate` is true for a plain step forward. */
+  CanvasGraph.prototype.set = function (p, animate, first) {
+    var self = this, old = this.cls, nn = p.n || {}, ee = p.e || {}, rev = p.rev || {};
+    var fresh = [], newCur = null;
+    if (animate && !REDUCE && !first) {
+      this.edges.forEach(function (E, k) {
+        var now = ee[k] || '', was = old.e[k] || '';
+        if (now !== was && (now === 'pick' || now === 'path' || now === 'cand')) fresh.push(k);
+      });
+      var strong = fresh.filter(function (k) { return ee[k] !== 'cand'; });
+      if (!strong.length && fresh.length > 3) fresh = [];
+      fresh.forEach(function (k) {
+        var E = self.edges[k], dir = self.direction(E, k, old.n, nn, rev);
+        self.tokens.push({ E: E, back: dir < 0, t0: performance.now(), col: (EDGE_STYLE[ee[k]](self.P)).col });
+      });
+      for (var id in nn) if (nn[id] === 'cur' && old.n[id] !== 'cur') { newCur = id; }
+      if (newCur) this.rings.push({ id: newCur, t0: performance.now() });
+    }
+    this.cls = { n: nn, e: ee };
+    this.edges.forEach(function (E, k) { E.rev = !!rev[k]; E.label = (p.el && p.el[k] != null) ? String(p.el[k]) : (E.e.w != null ? String(E.e.w) : ''); });
+    this.ids.forEach(function (id) {
+      var nd = self.nodes[id];
+      nd.label = (p.nt && p.nt[id] != null) ? String(p.nt[id]) : id;
+      nd.sub = (p.nl && p.nl[id] != null) ? String(p.nl[id]) : '';
+    });
+    var cur = null; for (var c in nn) if (nn[c] === 'cur') { cur = c; break; }
+    var pt = this.pointer;
+    if (cur) {
+      var pos = this.G.nodes[cur];
+      if (first || pt.a < .05) { pt.x = pos[0]; pt.y = pos[1]; }
+      pt.id = cur;
+    } else pt.id = null;
+    this.targets();
+    if (first || REDUCE) { this.snapColours(); if (cur) { pt.x = this.G.nodes[cur][0]; pt.y = this.G.nodes[cur][1]; pt.a = 1; } else pt.a = 0; }
+    this.kick(true);
+  };
+
+  /* +1 when the move goes from e.u to e.v, -1 for the other way. */
+  CanvasGraph.prototype.direction = function (E, k, pn, nn, rev) {
+    var e = E.e;
+    if (e.dir) return rev[k] ? -1 : 1;
+    var a = e.u, b = e.v, na = nn[a] && !pn[a], nb = nn[b] && !pn[b];
+    if (nb && !na) return 1;
+    if (na && !nb) return -1;
+    if (pn[a] === 'cur' && pn[b] !== 'cur') return 1;
+    if (pn[b] === 'cur' && pn[a] !== 'cur') return -1;
+    if (nn[a] === 'cur' && nn[b] !== 'cur') return 1;
+    if (nn[b] === 'cur' && nn[a] !== 'cur') return -1;
+    return 1;
+  };
+
+  CanvasGraph.prototype.kick = function (force) {
+    if (this.dead) return;
+    if (force) this.drawNow = true;
+    if (!this.raf) { this.last = 0; var self = this; this.raf = requestAnimationFrame(function (ts) { self.frame(ts); }); }
+  };
+
+  CanvasGraph.prototype.frame = function (ts) {
+    this.raf = 0;
+    if (this.dead) return;
+    var dt = this.last ? Math.min(.05, (ts - this.last) / 1000) : .016; this.last = ts;
+    var k = REDUCE ? 1 : 1 - Math.exp(-dt * 12), busy = false, self = this;
+    function chase(a, b) { var d = b - a; if (Math.abs(d) < .004) return b; busy = true; return a + d * k; }
+    function chase4(a, b) { if (!a) return b.slice(); for (var i = 0; i < 4; i++) a[i] = chase(a[i], b[i]); return a; }
+    this.ids.forEach(function (id) {
+      var n = self.nodes[id];
+      n.fill = chase4(n.fill, n.tFill); n.stroke = chase4(n.stroke, n.tStroke); n.text = chase4(n.text, n.tText);
+      n.sw = chase(n.sw, n.tSw); n.alpha = chase(n.alpha, n.tAlpha);
+    });
+    this.edges.forEach(function (E) { E.col = chase4(E.col, E.tCol); E.w = chase(E.w, E.tW); });
+    var pt = this.pointer;
+    if (pt.id) { var q = this.G.nodes[pt.id]; pt.x = chase(pt.x, q[0]); pt.y = chase(pt.y, q[1]); pt.a = chase(pt.a, 1); }
+    else pt.a = chase(pt.a, 0);
+    var now = performance.now();
+    this.tokens = this.tokens.filter(function (t) { return now - t.t0 < 800; });
+    this.rings = this.rings.filter(function (r) { return now - r.t0 < 700; });
+    var moving = !REDUCE && this.edges.some(function (E) { return E.cls === 'cand' || (E.cls === 'path' && E.e.dir); });
+    this.draw(now);
+    this.drawNow = false;
+    if (this.visible && !document.hidden && (busy || moving || this.tokens.length || this.rings.length || pt.a > .02)) this.kick();
+  };
+
+  CanvasGraph.prototype.draw = function (now) {
+    var c = this.ctx, P = this.P, self = this, tm = (now - this.t0) / 1000;
+    c.clearRect(0, 0, this.W, this.H);
+    c.lineCap = 'round'; c.lineJoin = 'round';
+    /* edges */
+    this.edges.forEach(function (E) {
+      var q = E.p, col = css(E.col), dirSign = E.rev ? -1 : 1;
+      c.beginPath(); c.moveTo(q[0], q[1]); c.quadraticCurveTo(q[2], q[3], q[4], q[5]);
+      c.strokeStyle = col; c.lineWidth = E.w; c.setLineDash([]);
+      if (E.cls === 'cand') { c.setLineDash([7, 5]); c.lineDashOffset = REDUCE ? 0 : -tm * 26 * dirSign; }
+      else if (E.cls === 'rej') { c.setLineDash([3, 6]); c.lineDashOffset = 0; }
+      c.stroke(); c.setLineDash([]);
+      if (E.e.dir) {                                        // arrow head
+        var ax = (q[4] - q[2]), ay = (q[5] - q[3]), al = Math.hypot(ax, ay) || 1; ax /= al; ay /= al;
+        var bx = q[4] - ax * 11, by = q[5] - ay * 11;
+        c.beginPath(); c.moveTo(q[4], q[5]); c.lineTo(bx - ay * 5, by + ax * 5); c.lineTo(bx + ay * 5, by - ax * 5); c.closePath();
+        c.fillStyle = col; c.fill();
+      }
+      if (E.cls === 'path' && E.e.dir && !REDUCE && E.len > 30) {   // chevrons flowing along a chosen directed edge
+        var gap = 30, off = (tm * 34) % gap, d;
+        for (d = off; d < E.len - 6; d += gap) {
+          var s = self.at(E, dirSign > 0 ? d : E.len - d), ux = s.dx * dirSign, uy = s.dy * dirSign;
+          c.beginPath(); c.moveTo(s.x - ux * 4 - uy * 4, s.y - uy * 4 + ux * 4); c.lineTo(s.x + ux * 3, s.y + uy * 3); c.lineTo(s.x - ux * 4 + uy * 4, s.y - uy * 4 - ux * 4);
+          c.strokeStyle = css(P.bg); c.lineWidth = 2; c.stroke();
+        }
+      }
+    });
+    /* nodes */
+    this.ids.forEach(function (id) {
+      var n = self.nodes[id], p = self.G.nodes[id];
+      c.globalAlpha = n.alpha;
+      c.beginPath(); c.arc(p[0], p[1], R, 0, Math.PI * 2);
+      c.fillStyle = css(n.fill); c.fill(); c.lineWidth = n.sw; c.strokeStyle = css(n.stroke); c.stroke();
+      c.fillStyle = css(n.text); c.font = '700 14px "Open Sans", sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText(n.label, p[0], p[1] + 1);
+      c.globalAlpha = 1;
+    });
+    /* rings */
+    this.rings.forEach(function (r) {
+      var f = (now - r.t0) / 700, p = self.G.nodes[r.id];
+      c.beginPath(); c.arc(p[0], p[1], R + 3 + 16 * ease(f), 0, Math.PI * 2);
+      c.strokeStyle = css(P.hot, 1 - f); c.lineWidth = 3; c.stroke();
+    });
+    /* labels: weights on edges, values under nodes */
+    c.textAlign = 'center'; c.textBaseline = 'middle';
+    this.edges.forEach(function (E) {
+      if (E.label === '') return;
+      c.font = '600 12px "Open Sans", sans-serif';
+      c.lineWidth = 4; c.strokeStyle = css(P.bg); c.strokeText(E.label, E.lx, E.ly);
+      c.fillStyle = css(P.fg); c.fillText(E.label, E.lx, E.ly);
+    });
+    this.ids.forEach(function (id) {
+      var n = self.nodes[id], p = self.G.nodes[id];
+      if (n.sub === '') return;
+      c.globalAlpha = n.alpha; c.font = '700 12px ' + self.mono;
+      c.lineWidth = 4; c.strokeStyle = css(P.bg); c.strokeText(n.sub, p[0], p[1] + R + 12);
+      c.fillStyle = css(P.hot); c.fillText(n.sub, p[0], p[1] + R + 12); c.globalAlpha = 1;
+    });
+    /* travelling arrows */
+    this.tokens.forEach(function (t) {
+      var f = Math.min(1, (now - t.t0) / 650), e = ease(f), E = t.E, d = (t.back ? 1 - e : e) * E.len;
+      var s = self.at(E, d), ux = s.dx * (t.back ? -1 : 1), uy = s.dy * (t.back ? -1 : 1), a = f < .85 ? 1 : (1 - f) / .15;
+      c.save(); c.globalAlpha = a; c.translate(s.x, s.y); c.rotate(Math.atan2(uy, ux));
+      c.beginPath(); c.moveTo(10, 0); c.lineTo(-6, 7); c.lineTo(-2, 0); c.lineTo(-6, -7); c.closePath();
+      c.fillStyle = css(t.col); c.fill(); c.lineWidth = 2; c.strokeStyle = css(P.bg); c.stroke();
+      c.restore();
+    });
+    /* pointer above the current node */
+    var pt = this.pointer;
+    if (pt.a > .02) {
+      var bob = REDUCE ? 0 : Math.sin(tm * 6) * 2.5, tx = pt.x, ty = pt.y - R - 5 + bob;
+      c.globalAlpha = pt.a; c.beginPath(); c.moveTo(tx, ty); c.lineTo(tx - 8, ty - 13); c.lineTo(tx + 8, ty - 13); c.closePath();
+      c.fillStyle = css(P.hot); c.fill(); c.lineWidth = 2; c.strokeStyle = css(P.bg); c.stroke(); c.globalAlpha = 1;
+    }
+  };
+
+  /* ------------------------------------------------------------------ state panel
+   * Python-Tutor-style memory picture: a frame of variables on the left, the objects they point to on
+   * the right, and an arrow from every variable (or container cell) to the object it refers to.
+   * Numbers, strings, None and small tuples are written inside the cell; lists, dicts and sets are
+   * objects of their own. A recorded state is a snapshot, so two names that refer to one object are
+   * drawn as two objects. */
+  function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
+  function compound(j) { return j.t === 'list' || j.t === 'tuple' || j.t === 'set' || j.t === 'dict'; }
+  /* Small flat containers are written inside the cell: tuples anywhere, short lists and sets inside another container. */
+  function inlineOk(j, nested) {
+    if (!compound(j)) return true;
+    if (j.t === 'dict' || j.v.some(compound)) return false;
+    return j.t === 'tuple' ? j.v.length <= 4 : !!nested && j.v.length <= 6;
+  }
+  function isMatrix(j) {
+    return j.t === 'dict' && j.v.length > 0 && j.v.every(function (r) { return r.t === 'dict' && r.v.every(function (x) { return !compound(x); }); });
+  }
+
+  function StatePanel(host) {
+    this.host = host; this.seq = 0;
+  }
+  StatePanel.prototype.render = function (fname, cur, prev, hide) {
+    var self = this, host = this.host;
+    host.innerHTML = ''; this.seq = 0;
+    this.grid = H('div', 'pt-grid', null, host);
+    var fcol = H('div', 'pt-col', null, this.grid); this.ocol = H('div', 'pt-col pt-objs', null, this.grid);
+    H('div', 'pt-head', 'Frames', fcol); H('div', 'pt-head', 'Objects', this.ocol);
+    var frame = H('div', 'pt-frame', null, fcol); H('div', 'pt-ftitle', esc(fname), frame);
+    var tb = H('table', 'pt-vars', null, frame);
+    Object.keys(cur).forEach(function (name) {
+      if (hide.indexOf(name) >= 0) return;
+      var tr = H('tr', null, null, tb); H('td', 'name', esc(name), tr);
+      self.cell(H('td', 'val', null, tr), cur[name], prev ? prev[name] : null);
+    });
+    this.arrows();
+  };
+  /* Fill one cell: the value itself, or a dot that points at a new object. */
+  StatePanel.prototype.cell = function (td, j, pj, nested) {
+    if (inlineOk(j, nested)) {
+      td.textContent = fmt(j);
+      if (!(pj && same(pj, j))) td.classList.add('hot');
+      return;
+    }
+    var id = 'o' + (this.seq++), dot = H('span', 'ptr', null, td);
+    dot.dataset.t = id; td.classList.add('has-ptr');
+    this.object(j, pj, id);
+  };
+  StatePanel.prototype.object = function (j, pj, id) {
+    var self = this, o = H('div', 'pt-obj', null, this.ocol), keep = pj && pj.t === j.t;
+    o.dataset.id = id;
+    H('div', 'pt-type', j.t, o);
+    if (!j.v.length) { H('div', 'pt-empty', 'empty ' + j.t, o); return; }
+    if (isMatrix(j)) {                                     // dict of dicts: one table, no arrows
+      var mt = H('table', 'pt-dict pt-matrix', null, o), hr = H('tr', null, null, mt);
+      H('td', 'k', '', hr);
+      j.v[0].k.forEach(function (c) { H('td', 'k', esc(c), hr); });
+      j.k.forEach(function (rk, ri) {
+        var r = H('tr', null, null, mt); H('td', 'k', esc(rk), r);
+        j.v[ri].v.forEach(function (x, ci) {
+          var was = keep && pj.v[ri] && pj.v[ri].t === 'dict' ? pj.v[ri].v[ci] : null;
+          H('td', 'v' + (was && same(was, x) ? '' : ' hot'), esc(fmt(x)), r);
+        });
+      });
+      return;
+    }
+    if (j.t === 'dict') {
+      var tb = H('table', 'pt-dict', null, o);
+      j.k.forEach(function (k, x) {
+        var tr = H('tr', null, null, tb), at = keep ? pj.k.indexOf(k) : -1;
+        H('td', 'k', esc(k), tr);
+        self.cell(H('td', 'v', null, tr), j.v[x], at >= 0 ? pj.v[at] : null, true);
+      });
+      return;
+    }
+    var row = H('div', 'pt-seq', null, o), before = keep ? pj.v : [];
+    j.v.forEach(function (x, n) {
+      var c = H('div', 'pt-cell', null, row);
+      if (j.t !== 'set') H('span', 'idx', String(n), c);
+      var at = -1;
+      for (var m = 0; m < before.length; m++) if (same(before[m], x)) { at = m; break; }
+      self.cell(H('span', 'v', null, c), x, at >= 0 ? before[at] : null, true);
+    });
+  };
+  /* One curved arrow per dot, drawn over the panel from the measured positions. */
+  StatePanel.prototype.arrows = function () {
+    var grid = this.grid; if (!grid) return;
+    var old = grid.querySelector('svg.pt-arrows'); if (old) old.remove();
+    var box = grid.getBoundingClientRect(), NS = 'http://www.w3.org/2000/svg';
+    var svg = document.createElementNS(NS, 'svg');
+    svg.setAttribute('class', 'pt-arrows'); svg.setAttribute('width', box.width); svg.setAttribute('height', box.height);
+    [].forEach.call(grid.querySelectorAll('.ptr'), function (dot) {
+      var o = grid.querySelector('.pt-obj[data-id="' + dot.dataset.t + '"]'); if (!o) return;
+      var a = dot.getBoundingClientRect(), b = o.getBoundingClientRect();
+      var x1 = a.left + a.width / 2 - box.left, y1 = a.top + a.height / 2 - box.top, x2 = b.left - box.left - 3, y2 = b.top - box.top + 20;
+      var dx = Math.max(26, Math.abs(x2 - x1) / 2), path = document.createElementNS(NS, 'path');
+      path.setAttribute('d', 'M' + x1 + ' ' + y1 + ' C' + (x1 + dx) + ' ' + y1 + ' ' + (x2 - dx) + ' ' + y2 + ' ' + x2 + ' ' + y2);
+      var head = document.createElementNS(NS, 'polygon');
+      head.setAttribute('points', x2 + ',' + y2 + ' ' + (x2 - 8) + ',' + (y2 - 4.5) + ' ' + (x2 - 8) + ',' + (y2 + 4.5));
+      svg.appendChild(path); svg.appendChild(head);
+    });
+    grid.appendChild(svg);
+  };
+
   /* ------------------------------------------------------------------ viewer */
   function Viewer(root, ids) {
-    this.root = root; this.ids = ids; this.i = 0; this.timer = null;
+    this.root = root; this.ids = ids; this.i = 0; this.timer = null; this.cg = null;
     root.classList.add('trace');
     var cap = root.querySelector('figcaption');
     this.cap = cap;
@@ -229,10 +615,13 @@
 
   Viewer.prototype.load = function (id) {
     this.stop();
-    this.id = id; this.T = window.TRACES[id]; this.G = window.GRAPHS[this.T.graph]; this.i = 0;
+    if (this.cg) { this.cg.destroy(); this.cg = null; }
+    if (this.ro) { this.ro.disconnect(); this.ro = null; }
+    this.fname = null;
+    this.id = id; this.T = window.TRACES[id]; this.G = window.GRAPHS[this.T.graph]; this.i = 0; this.shown = -1;
     if (this.tabs) [].forEach.call(this.tabs.children, function (b) { b.classList.toggle('on', b.dataset.id === id); });
     this.main.innerHTML = '';
-    this.buildCode(); this.buildControls(); this.buildView(); this.buildSteps();
+    this.buildCode(); this.buildControls(); this.buildView();
     this.go(0);
   };
 
@@ -268,6 +657,11 @@
     this.play = mk('Play', 'Play or pause', function () { self.toggle(); });
     mk('Next', 'Next step', function () { self.go(self.i + 1); });
     mk('End', 'Go to the last step', function () { self.go(self.T.steps.length - 1); });
+    this.range = H('input', null, null, c);
+    this.range.type = 'range'; this.range.min = 0; this.range.max = this.T.steps.length - 1; this.range.value = 0;
+    this.range.setAttribute('aria-label', 'Step');
+    this.range.addEventListener('input', function () { self.stop(); self.go(+self.range.value); });
+    H('span', 'lg', '<i class="r">&#9654;</i> just ran &nbsp;<i class="g">&#9654;</i> next', c);
     this.cnt = H('span', 'cnt', '', c);
   };
 
@@ -275,99 +669,21 @@
     var view = H('div', 'trace-view', null, this.main);
     if (this.G) {
       var gw = H('div', 'trace-graph', null, view);
-      this.svg = S('svg', { viewBox: '0 0 580 ' + (this.G.h || 310), role: 'img', 'aria-label': 'Graph illustration' }, gw);
-      this.buildGraph();
+      this.cg = new CanvasGraph(gw, this.G, 'Graph illustration: ' + this.T.title);
     }
-    this.now = H('div', 'trace-now', null, view);
+    var side = H('div', 'trace-side', null, view);
+    this.now = H('div', 'trace-now', null, side);
+    this.now.setAttribute('aria-live', 'polite');
+    this.vars = H('div', 'trace-vars', null, side);
+    this.panel = new StatePanel(this.vars);
+    var self = this;
+    if (window.ResizeObserver) { this.ro = new ResizeObserver(function () { self.panel.arrows(); }); this.ro.observe(this.vars); }
   };
 
-  Viewer.prototype.geom = function (e) {
-    var N = this.G.nodes, a = N[e.u], b = N[e.v];
-    var mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2, dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1;
-    var c = e.curve || 0, cx = mx - dy / L * c, cy = my + dx / L * c;
-    var sdx = cx - a[0], sdy = cy - a[1], sl = Math.hypot(sdx, sdy) || 1;
-    var x1 = a[0] + sdx / sl * R, y1 = a[1] + sdy / sl * R;
-    var edx = b[0] - cx, edy = b[1] - cy, el = Math.hypot(edx, edy) || 1;
-    var x2 = b[0] - edx / el * R, y2 = b[1] - edy / el * R;
-    return { d: 'M' + x1 + ' ' + y1 + ' Q' + cx + ' ' + cy + ' ' + x2 + ' ' + y2, lx: .25 * x1 + .5 * cx + .25 * x2, ly: .25 * y1 + .5 * cy + .25 * y2, ax: edx / el, ay: edy / el, x2: x2, y2: y2 };
-  };
-
-  Viewer.prototype.buildGraph = function () {
-    var self = this, G = this.G;
-    this.eg = S('g', {}, this.svg); this.ng = S('g', {}, this.svg); this.E = []; this.N = {};
-    G.edges.forEach(function (e) {
-      var g = self.geom(e), grp = S('g', { 'class': 'ed' }, self.eg);
-      S('path', { d: g.d }, grp);
-      if (e.dir) {
-        var px = -g.ay, py = g.ax, bx = g.x2 - g.ax * 11, by = g.y2 - g.ay * 11;
-        S('polygon', { points: g.x2 + ',' + g.y2 + ' ' + (bx + px * 5) + ',' + (by + py * 5) + ' ' + (bx - px * 5) + ',' + (by - py * 5) }, grp);
-      }
-      var lb = S('text', { x: g.lx, y: g.ly + 4, 'text-anchor': 'middle', 'class': 'el' }, grp);
-      self.E.push({ grp: grp, lb: lb, e: e });
-    });
-    for (var id in G.nodes) {
-      var p = G.nodes[id], g2 = S('g', { 'class': 'nd' }, this.ng);
-      S('circle', { cx: p[0], cy: p[1], r: R }, g2);
-      var t = S('text', { x: p[0], y: p[1] + 5, 'text-anchor': 'middle', 'class': 'nt' }, g2);
-      var sb = S('text', { x: p[0], y: p[1] + R + 14, 'text-anchor': 'middle', 'class': 'ns' }, g2);
-      this.N[id] = { g: g2, t: t, sb: sb };
-    }
-  };
-
-  /* One card per step; a variable is highlighted when it changed since the previous card. */
-  Viewer.prototype.cell = function (j, prev) {
-    var changed = !prev || JSON.stringify(prev) !== JSON.stringify(j);
-    return { text: fmt(j), changed: changed };
-  };
-  Viewer.prototype.varRow = function (name, j, pj) {
-    var tr = H('tr'), same = pj && JSON.stringify(pj) === JSON.stringify(j);
-    H('td', 'name', esc(name), tr);
-    var td = H('td', 'val', null, tr);
-    if (j.t === 'dict' && j.k.length) {
-      var matrix = j.v.every(function (x) { return x.t === 'dict'; });
-      var inner = H('table', 'locals inner', null, td), rows;
-      if (matrix) {
-        var cols = j.v[0].k, head = H('tr', null, null, inner);
-        H('td', null, '', head);
-        cols.forEach(function (c) { H('td', null, esc(c), head); });
-        j.k.forEach(function (rk, ri) {
-          var r = H('tr', null, null, inner); H('td', null, esc(rk), r);
-          j.v[ri].v.forEach(function (x, ci) {
-            var was = pj && pj.t === 'dict' && pj.v[ri] && pj.v[ri].v[ci];
-            var cc = H('td', was && JSON.stringify(was) === JSON.stringify(x) ? null : 'hot', esc(fmt(x)), r);
-          });
-        });
-      } else {
-        var hr = H('tr', null, null, inner), vr = H('tr', null, null, inner);
-        j.k.forEach(function (k, x) {
-          H('td', null, esc(k), hr);
-          var was = pj && pj.t === 'dict' ? pj.v[pj.k.indexOf(k)] : null;
-          H('td', was && JSON.stringify(was) === JSON.stringify(j.v[x]) ? null : 'hot', esc(fmt(j.v[x])), vr);
-        });
-      }
-    } else {
-      td.textContent = fmt(j);
-      if (!same) td.classList.add('hot');
-    }
-    return tr;
-  };
-  Viewer.prototype.buildSteps = function () {
-    var self = this, T = this.T;
-    this.stepsBox = H('div', 'trace-steps', null, this.main);
-    this.cards = [];
-    T.steps.forEach(function (s, i) {
-      var card = H('div', 'step', null, self.stepsBox);
-      card.tabIndex = 0;
-      card.addEventListener('click', function () { self.go(i); });
-      H('span', 'step-label', 'L' + (s.m + 1), card);
-      H('span', 'step-no', ' #' + (i + 1), card);
-      var tb = H('table', 'locals', null, card), prev = i ? T.steps[i - 1].vars : null;
-      Object.keys(s.vars).forEach(function (name) {
-        if (T.hide.indexOf(name) >= 0) return;
-        tb.appendChild(self.varRow(name, s.vars[name], prev ? prev[name] : null));
-      });
-      self.cards.push(card);
-    });
+  Viewer.prototype.renderVars = function (i) {
+    var T = this.T, cur = T.steps[i].vars, prev = i ? T.steps[i - 1].vars : null;
+    this.fname = this.fname || ((/def\s+(\w+)/.exec(T.code) || [])[1] || 'frame');
+    this.panel.render(this.fname, cur, prev, T.hide);
   };
 
   Viewer.prototype.caption = function (i) {
@@ -376,39 +692,32 @@
   };
 
   Viewer.prototype.go = function (i) {
-    var T = this.T, n = T.steps.length;
+    var T = this.T, n = T.steps.length, before = this.i;
     this.i = Math.max(0, Math.min(n - 1, i));
-    var s = T.steps[this.i], self = this;
-    this.cards.forEach(function (c, k) { c.classList.toggle('on', k === self.i); });
-    var card = this.cards[this.i];
-    this.stepsBox.scrollLeft = card.offsetLeft - (this.stepsBox.clientWidth - card.offsetWidth) / 2;
+    var s = T.steps[this.i], first = this.shown < 0;
     this.lines.forEach(function (l) { l.classList.remove('on'); });
     for (var m in this.badges) this.badges[m].badge.classList.toggle('on', +m === s.m);
     if (this.badges[s.m]) this.badges[s.m].line.classList.add('on');
+    this.lines.forEach(function (l) { l.classList.remove('tl-next'); });
+    var nx = T.steps[this.i + 1];
+    if (nx && this.badges[nx.m] && nx.m !== s.m) this.badges[nx.m].line.classList.add('tl-next');
     this.cnt.textContent = 'Step ' + (this.i + 1) + ' / ' + n;
+    this.range.value = this.i;
     this.now.innerHTML = '<p><strong>L' + (s.m + 1) + '.</strong> ' + this.caption(this.i) + '</p>';
-    if (this.svg) this.paint();
+    this.renderVars(this.i);
+    if (this.cg) this.paint(first, this.i === before + 1);
+    this.shown = this.i;
     if (this.timer && this.i >= n - 1) this.stop();
   };
 
-  Viewer.prototype.paint = function () {
-    var self = this, T = this.T, st = T.steps[this.i];
+  Viewer.prototype.paint = function (first, forward) {
+    var T = this.T, st = T.steps[this.i];
     var ctx = {
       T: T, G: this.G, i: this.i, m: st.m,
       V: function (name) { return st.vars[name] ? nat(st.vars[name]) : undefined; },
       at: function (k, name) { var v = T.steps[k].vars[name]; return v ? nat(v) : undefined; }
     };
-    var p = PAINT[T.paint](ctx);
-    for (var id in this.N) {
-      var nd = this.N[id];
-      nd.g.setAttribute('class', 'nd ' + ((p.n && p.n[id]) || ''));
-      nd.t.textContent = (p.nt && p.nt[id] != null) ? p.nt[id] : id;
-      nd.sb.textContent = (p.nl && p.nl[id] != null) ? p.nl[id] : '';
-    }
-    this.E.forEach(function (E, k) {
-      E.grp.setAttribute('class', 'ed ' + ((p.e && p.e[k]) || ''));
-      E.lb.textContent = (p.el && p.el[k] != null) ? p.el[k] : (E.e.w != null ? E.e.w : '');
-    });
+    this.cg.set(PAINT[T.paint](ctx), forward, first);
   };
 
   Viewer.prototype.toggle = function () {
@@ -416,7 +725,7 @@
     if (this.timer) { this.stop(); return; }
     if (this.i >= this.T.steps.length - 1) this.go(0);
     this.play.textContent = 'Pause';
-    this.timer = setInterval(function () { self.go(self.i + 1); }, 1100);
+    this.timer = setInterval(function () { self.go(self.i + 1); }, 1300);
   };
   Viewer.prototype.stop = function () {
     if (this.timer) { clearInterval(this.timer); this.timer = null; }

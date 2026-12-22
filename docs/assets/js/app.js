@@ -7,7 +7,7 @@ function labRun(){
   const E=[];const set=new Set();
   txt.split('\n').forEach(l=>{l=l.trim();if(!l||l[0]==='#')return;const t=l.split(/\s+/);if(t.length<2)return;E.push([t[0],t[1]]);set.add(t[0]);set.add(t[1]);});
   const V=[...set].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})),n=V.length,ix={};V.forEach((v,i)=>ix[v]=i);
-  if(!n){out.innerHTML='<p class="tiny">Nhập ít nhất một cạnh, mỗi dòng dạng “u v”.</p>';return;}
+  if(!n){document.getElementById('lab-graph').innerHTML='';out.innerHTML='<p class="tiny">Nhập ít nhất một cạnh, mỗi dòng dạng “u v”.</p>';return;}
   const m=E.length,M=Array.from({length:n},()=>Array(n).fill(0)),deg=Array(n).fill(0),din=Array(n).fill(0),dout=Array(n).fill(0),adj=V.map(()=>[]);
   E.forEach(([a,b])=>{const i=ix[a],j=ix[b];
     if(dir){M[i][j]++;dout[i]++;din[j]++;adj[i].push(b);}
@@ -28,19 +28,45 @@ function labRun(){
   if(ac>1)verdict='Không có đường đi hay chu trình Euler: các đỉnh có cạnh nằm ở nhiều thành phần.';
   else if(!dir){const odd=V.filter((_,i)=>deg[i]%2);verdict=odd.length===0?'Có <b>chu trình Euler</b>: mọi đỉnh bậc chẵn.':odd.length===2?`Có <b>đường đi Euler</b> (không đóng) từ ${odd[0]} đến ${odd[1]}: đúng 2 đỉnh bậc lẻ.`:`Không có Euler: ${odd.length} đỉnh bậc lẻ (${odd.join(', ')}).`;}
   else{const st=[],en=[],bad=[];V.forEach((v,i)=>{const t=dout[i]-din[i];if(t===1)st.push(v);else if(t===-1)en.push(v);else if(t!==0)bad.push(v);});
-    verdict=(!bad.length&&!st.length&&!en.length)?'Có <b>chu trình Euler</b>: mọi đỉnh có d⁺ = d⁻.':(!bad.length&&st.length===1&&en.length===1)?`Có <b>đường đi Euler</b> từ ${st[0]} đến ${en[0]}.`:'Không có Euler: điều kiện d⁺, d⁻ không thỏa.';}
+    verdict=(!bad.length&&!st.length&&!en.length)?'Có <b>chu trình Euler</b>: mọi đỉnh có $d^+ = d^-$.':(!bad.length&&st.length===1&&en.length===1)?`Có <b>đường đi Euler</b> từ ${st[0]} đến ${en[0]}.`:'Không có Euler: điều kiện về $d^+, d^-$ không thỏa.';}
   // matrix power
   let P=M.map(r=>r.slice());
   for(let t=1;t<k;t++){const Q=Array.from({length:n},()=>Array(n).fill(0));for(let i=0;i<n;i++)for(let j=0;j<n;j++){let s=0;for(let x=0;x<n;x++)s+=P[i][x]*M[x][j];Q[i][j]=s;}P=Q;}
-  const tbl=(A,hl)=>`<div class="table-wrapper"><table><thead><tr><th></th>${V.map(v=>`<th>${v}</th>`).join('')}</tr></thead><tbody>${A.map((r,i)=>`<tr><th>${V[i]}</th>${r.map(x=>`<td>${x}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`;
-  const degRow=dir?`<tr><th>d⁺</th>${dout.map(x=>`<td>${x}</td>`).join('')}</tr><tr><th>d⁻</th>${din.map(x=>`<td>${x}</td>`).join('')}</tr>`:`<tr><th>deg</th>${deg.map(x=>`<td>${x}</td>`).join('')}</tr>`;
-  const sumTxt=dir?`Σd⁺ = ${dout.reduce((a,b)=>a+b,0)}, Σd⁻ = ${din.reduce((a,b)=>a+b,0)}, m = ${m}`:`Σdeg = ${deg.reduce((a,b)=>a+b,0)} = 2m = ${2*m}`;
-  out.innerHTML=`<p><b>n = ${n}, m = ${m}</b> &nbsp;·&nbsp; ${sumTxt} &nbsp;·&nbsp; thành phần liên thông (bỏ qua hướng): ${comps} &nbsp;·&nbsp; hai phía: ${bip?'<span class="ok">có</span>':'<span class="bad">không</span>'}</p>
-  <table><thead><tr><th></th>${V.map(v=>`<th>${v}</th>`).join('')}</tr></thead><tbody>${degRow}</tbody></table>
-  <h4>Danh sách kề</h4><p class="tiny">${V.map((v,i)=>`${v}: ${adj[i].length?adj[i].slice().sort().join(', '):'—'}`).join(' &nbsp;|&nbsp; ')}</p>
-  <h4>Ma trận kề A</h4>${tbl(M)}
-  <h4>A<sup>${k}</sup>: phần tử (i, j) là số walk độ dài ${k} từ i đến j</h4>${tbl(P)}
-  <div class="verdict">${verdict}</div>`;
+  const O=(label,body,note)=>`<div class="pt-obj"><div class="pt-type">${label}</div>${body}${note?`<p class="lab-note">${note}</p>`:''}</div>`;
+  const mat=A=>`<table class="pt-dict pt-matrix"><tbody><tr><td class="k"></td>${V.map(v=>`<td class="k">${esc(v)}</td>`).join('')}</tr>${A.map((r,i)=>`<tr><td class="k">${esc(V[i])}</td>${r.map(x=>`<td class="v${x?'':' z'}">${x}</td>`).join('')}</tr>`).join('')}</tbody></table>`;
+  const degTbl=`<table class="pt-dict pt-matrix"><tbody><tr><td class="k"></td>${dir?'<td class="k">$d^+$</td><td class="k">$d^-$</td>':'<td class="k">$\\deg$</td>'}</tr>${V.map((v,i)=>`<tr><td class="k">${esc(v)}</td>${dir?`<td class="v">${dout[i]}</td><td class="v">${din[i]}</td>`:`<td class="v">${deg[i]}</td>`}</tr>`).join('')}</tbody></table>`;
+  const adjTbl=`<table class="pt-dict"><tbody>${V.map((v,i)=>`<tr><td class="k">${esc(v)}</td><td class="v">${adj[i].length?`<div class="pt-seq">${adj[i].slice().sort((x,y)=>x.localeCompare(y,undefined,{numeric:true})).map(x=>`<div class="pt-cell"><span class="v">${esc(x)}</span></div>`).join('')}</div>`:'<span class="z">∅</span>'}</td></tr>`).join('')}</tbody></table>`;
+  const sumRow=dir?`<tr><td class="name">$\\sum d^+,\\ \\sum d^-$</td><td class="val">$${dout.reduce((a,b)=>a+b,0)},\\ ${din.reduce((a,b)=>a+b,0)}$</td></tr>`:`<tr><td class="name">$\\sum \\deg$</td><td class="val">$${deg.reduce((a,b)=>a+b,0)} = 2m$</td></tr>`;
+  const odd=V.map((_,i)=>dir?dout[i]!==din[i]:deg[i]%2===1);
+  document.getElementById('lab-graph').innerHTML=labDraw(V,E,ix,dir,odd)+`<p class="lab-note">Viền cam: ${dir?'đỉnh có $d^+ \\ne d^-$':'đỉnh bậc lẻ'}.</p>`;
+  out.innerHTML=`<div class="lab-sum"><div class="pt-frame"><div class="pt-ftitle">graph</div><table class="pt-vars"><tbody><tr><td class="name">$n$</td><td class="val">${n}</td></tr><tr><td class="name">$m$</td><td class="val">${m}</td></tr>${sumRow}<tr><td class="name">liên thông</td><td class="val">${comps}</td></tr><tr><td class="name">hai phía</td><td class="val">${bip?'có':'không'}</td></tr></tbody></table></div>
+  <div class="lab-verdict">${verdict}</div></div>
+  <div class="lab-objs">${O('deg',degTbl)}${O('adj',adjTbl)}${O('$A$',mat(M),'phần tử $(i,j)$ là số cạnh đi từ $i$ đến $j$')}${O('$A^{'+k+'}$',mat(P),'phần tử $(i,j)$ là số walk độ dài $'+k+'$ từ $i$ đến $j$')}</div>`;
+  labMath(out);labMath(document.getElementById('lab-graph'));
+}
+const labMath=el=>{try{if(window.renderMathInElement)renderMathInElement(el,{delimiters:[{left:'$$',right:'$$',display:true},{left:'$',right:'$',display:false}],throwOnError:false});}catch(e){}};
+/* Circular drawing of the edge list: parallel edges fan out, loops sit outside the node, arrows for digraphs. */
+function labDraw(V,E,ix,dir,odd){
+  const n=V.length,W=360,Hh=270,cx=W/2,cy=Hh/2,R=n===1?0:Math.min(105,Math.max(70,n*18)),r=17;
+  const pos=V.map((_,i)=>{const a=-Math.PI/2+2*Math.PI*i/n;return [cx+R*Math.cos(a),cy+R*Math.sin(a),a];});
+  const grp={};E.forEach(([a,b],k)=>{let i=ix[a],j=ix[b];const key=dir?i+'>'+j:Math.min(i,j)+'>'+Math.max(i,j);(grp[key]=grp[key]||[]).push([i,j,k]);});
+  let s='';
+  for(const key in grp){
+    const g=grp[key],c=g.length,loops={};
+    g.forEach(([i,j],x)=>{
+      if(i===j){const p=pos[i],cnt=loops[i]||0,lr=9+4*cnt,ux=Math.cos(p[2]),uy=Math.sin(p[2]),ox=p[0]+ux*(r+lr-4),oy=p[1]+uy*(r+lr-4);loops[i]=cnt+1;
+        s+=`<circle class="e" cx="${ox}" cy="${oy}" r="${lr}"/>`;return;}
+      let u=Math.min(i,j),v=Math.max(i,j);if(dir){u=i;v=j;}
+      const A=pos[u],B=pos[v],dx=B[0]-A[0],dy=B[1]-A[1],L=Math.hypot(dx,dy)||1,nx=dy/L,ny=-dx/L;
+      const rev=dir&&grp[j+'>'+i]?16:0,off=(x-(c-1)/2)*24+rev,mx=(A[0]+B[0])/2+nx*off*2,my=(A[1]+B[1])/2+ny*off*2;
+      const d1=Math.hypot(mx-A[0],my-A[1])||1,x1=A[0]+(mx-A[0])/d1*r,y1=A[1]+(my-A[1])/d1*r;
+      const d2=Math.hypot(B[0]-mx,B[1]-my)||1,ex=(B[0]-mx)/d2,ey=(B[1]-my)/d2,x2=B[0]-ex*r,y2=B[1]-ey*r;
+      s+=`<path class="e" d="M${x1} ${y1} Q${mx} ${my} ${x2} ${y2}"/>`;
+      if(dir){const bx=x2-ex*10,by=y2-ey*10;s+=`<polygon class="ah" points="${x2},${y2} ${bx-ey*4.5},${by+ex*4.5} ${bx+ey*4.5},${by-ex*4.5}"/>`;}
+    });
+  }
+  V.forEach((v,i)=>{s+=`<g class="v${odd[i]?' odd':''}"><circle cx="${pos[i][0]}" cy="${pos[i][1]}" r="${r}"/><text x="${pos[i][0]}" y="${pos[i][1]+5}">${esc(v)}</text></g>`;});
+  return `<svg class="lab-svg" viewBox="0 0 ${W} ${Hh}" role="img" aria-label="Đồ thị vẽ từ danh sách cạnh">${s}</svg>`;
 }
 function initLab(){
   const b=document.getElementById('lab-go');if(!b)return;
