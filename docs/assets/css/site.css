@@ -47,6 +47,7 @@ figure { margin: 1.4em 0; }
 figure > figcaption { margin-top: .3em; }
 figure.fig { text-align: center; }
 figure.fig svg { max-width: 100%; height: auto; }
+figure.fig svg.gsvg { width: 100%; max-width: 580px; }
 figure.listing > pre { margin-bottom: 0; }
 a.caption-label { font-weight: 600; }
 
@@ -187,7 +188,9 @@ svg.pt-arrows polygon { fill: var(--links); }
 .gsvg .br { stroke: var(--bad); stroke-width: 3.5; }
 .gsvg .cv circle { stroke: var(--hot); stroke-width: 3.5; }
 .gsvg .hl circle { fill: var(--quote-bg); stroke: var(--links); }
-.gsvg .lbl { font-weight: 400; font-size: 12px; fill: var(--muted); }
+.gsvg .lbl { font-weight: 400; font-size: 12px; fill: var(--muted); text-anchor: start; }
+.gsvg .lvl { stroke: var(--quote-border); stroke-width: 1; stroke-dasharray: 4 5; }
+.gsvg .sub { font-size: 10px; }
 
 /* ------------------------------------------------------------------ */
 /* Interactive tools and exercise tables                               */
