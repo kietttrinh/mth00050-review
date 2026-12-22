@@ -8,7 +8,7 @@
   var KEY = 'mth50-quiz';
   var LABELS = {
     bfs: 'BFS', dfs: 'DFS', hierholzer: 'Hierholzer', fleury: 'Fleury', dijkstra: 'Dijkstra',
-    prim: 'Prim', kruskal: 'Kruskal', dsu: 'Union–Find', 'ford-fulkerson': 'Ford–Fulkerson', 'edmonds-karp': 'Edmonds–Karp'
+    prim: 'Prim', kruskal: 'Kruskal', dsu: 'Union–Find', 'ford-fulkerson': 'Ford–Fulkerson', 'edmonds-karp': 'Edmonds–Karp', 'flow-node': 'Sức chứa trên đỉnh'
   };
 
   function load() { try { return JSON.parse(localStorage.getItem(KEY) || '{}'); } catch (e) { return {}; } }

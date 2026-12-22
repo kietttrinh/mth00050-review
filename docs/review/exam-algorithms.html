@@ -63,6 +63,7 @@
 <tr><td>cây khung, đồ thị thưa hoặc cho sẵn danh sách cạnh</td><td>Kruskal</td><td>chi phí chủ yếu là sắp xếp $O(m\log m)$</td></tr>
 <tr><td>đi qua mọi cạnh đúng một lần</td><td>Hierholzer</td><td>tuyến tính; Fleury chỉ khi đề yêu cầu</td></tr>
 <tr><td>luồng, cần chặn trên thời gian</td><td>Edmonds–Karp</td><td>không phụ thuộc giá trị sức chứa</td></tr>
+<tr><td>luồng, đỉnh cũng có sức chứa</td><td>tách mỗi đỉnh thành $v_{\text{in}}\to v_{\text{out}}$ rồi chạy Edmonds–Karp</td><td>ràng buộc trên đỉnh trở thành ràng buộc trên cung; xem <a href="../network/min-cut-modeling.html#mang-co-suc-chua-tren-dinh">Mạng có sức chứa trên đỉnh</a></td></tr>
 </tbody>
 </table></div>
 
@@ -103,7 +104,7 @@
     return best</code></pre>
 <p>Khung này chỉ cho giá trị; muốn truy vết đường đi hoặc cạnh cây, lưu thêm cha khi đẩy vào heap, như trong các đoạn mã tương ứng.</p>
 <h3>Khung tăng đường (luồng)</h3>
-<p>Tìm đường trên đồ thị thặng dư, tính nút cổ chai, cập nhật hai chiều; chọn BFS hay DFS để tìm đường là điểm khác biệt duy nhất giữa Edmonds–Karp và Ford–Fulkerson.</p>
+<p>Tìm đường trên đồ thị thặng dư (không phải đồ thị chính), tính nút cổ chai, cập nhật hai chiều; chọn BFS hay DFS để tìm đường là điểm khác biệt duy nhất giữa Edmonds–Karp (BFS) và Ford–Fulkerson (DFS).</p>
 </main>
 <script src="../assets/js/book.js"></script>
 </body>

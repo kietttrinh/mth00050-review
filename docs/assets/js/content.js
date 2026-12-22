@@ -647,6 +647,81 @@ prim: String.raw`def prim(graph, s):                                        # gr
             if v not in seen: heapq.heappush(pq, (wv, next(tie), v, u))
     return total, tree
 `,
+flow_node: String.raw`def max_flow_node_cap(capacity, node_cap, s, t, bfs=True):
+    """Maximum flow when some vertices have a capacity as well as the arcs.
+
+    capacity[u][v] = arc capacity; node_cap[v] = capacity of vertex v.
+    A vertex missing from node_cap is unlimited; s and t are never limited.
+    Idea: replace every vertex v by an arc (v, 'in') -> (v, 'out') of capacity node_cap[v].
+    """
+    names = set(capacity) | {v for vs in capacity.values() for v in vs} | {s, t}
+    split = {}
+    for v in names:                                          # step 1: one internal arc per vertex
+        c = INF if v in (s, t) else node_cap.get(v, INF)
+        split[(v, 'in')] = {(v, 'out'): c}
+        split[(v, 'out')] = {}
+    for u in capacity:                                       # step 2: old arcs leave 'out' and enter 'in'
+        for v, c in capacity[u].items():
+            split[(u, 'out')][(v, 'in')] = c
+    return max_flow(split, (s, 'in'), (t, 'out'), bfs)       # reuses max_flow from Listing 8-1
+
+def bottleneck_vertices(res, node_cap, s):
+    """Vertices whose own capacity belongs to a minimum cut (res comes from max_flow_node_cap)."""
+    seen, stack = {(s, 'in')}, [(s, 'in')]
+    while stack:                                             # reachable part of the residual graph
+        x = stack.pop()
+        for y, r in res[x].items():
+            if r > 0 and y not in seen: seen.add(y); stack.append(y)
+    return sorted(v for v in node_cap if (v, 'in') in seen and (v, 'out') not in seen)
+`,
+flow_node_search: String.raw`def max_flow_node_search(capacity, node_cap, s, t):
+    """Maximum flow with vertex capacities, by changing the augmenting-path search.
+
+    The graph is kept as it is. We store the flow f[u][v] on every arc and through[v], the
+    total flow that has passed through vertex v. The search runs over states (v, side):
+    (v, 'in') = we have arrived at v and its capacity is not spent yet,
+    (v, 'out') = we are about to leave v.
+    The move (v, 'in') -> (v, 'out') uses the capacity of v; the move (v, 'out') -> (v, 'in')
+    gives it back, which happens when the path cancels flow through v.
+    """
+    names = set(capacity) | {v for vs in capacity.values() for v in vs} | {s, t}
+    f = {u: {v: 0 for v in capacity.get(u, {})} for u in names}
+    pred = {v: [] for v in names}                            # pred[v] = vertices u with an arc (u, v)
+    for u in capacity:
+        for v in capacity[u]: pred[v].append(u)
+    through = {v: 0 for v in names}
+    room = lambda v: INF if v in (s, t) else node_cap.get(v, INF)     # capacity of the vertex
+    flow = 0
+    while True:
+        start, goal = (s, 'out'), (t, 'in')
+        move = {start: None}; queue = deque([start])        # move[state] = (previous state, action)
+        while queue and goal not in move:
+            v, side = queue.popleft()
+            nxt = []
+            if side == 'out':
+                for w, c in capacity.get(v, {}).items():     # forward arc (v, w): the residual is c - f
+                    if c - f[v][w] > 0: nxt.append(((w, 'in'), ('arc', v, w, c - f[v][w])))
+                if through[v] > 0:                           # give back capacity of v
+                    nxt.append(((v, 'in'), ('node-', v, None, through[v])))
+            else:
+                if room(v) - through[v] > 0:                 # spend capacity of v
+                    nxt.append(((v, 'out'), ('node+', v, None, room(v) - through[v])))
+                for u in pred[v]:                            # cancel flow on arc (u, v)
+                    if f[u][v] > 0: nxt.append(((u, 'out'), ('back', u, v, f[u][v])))
+            for state, act in nxt:
+                if state not in move: move[state] = ((v, side), act); queue.append(state)
+        if goal not in move: break
+        path, state = [], goal
+        while move[state] is not None: state, act = move[state][0], move[state][1]; path.append(act)
+        b = min(act[3] for act in path)                      # bottleneck over arcs AND vertices
+        for kind, x, y, _ in path:
+            if kind == 'arc': f[x][y] += b
+            elif kind == 'back': f[x][y] -= b
+            elif kind == 'node+': through[x] += b
+            else: through[x] -= b
+        flow += b
+    return flow, f, through
+`,
 };
 
 /* ---------- Exercise banks ---------- */
@@ -827,7 +902,8 @@ const EX = [
   ot('Kattis maxflow','https://open.kattis.com/problems/maxflow','Kattis','Luồng cực đại cơ bản','TB','In lại các cạnh có luồng.'),
   me('Trace Edmonds–Karp trên mạng 6 đỉnh ở bộ minh họa, ghi đường tăng luồng, nút cổ chai và lát cắt cuối.','Trace tay','TB','Giá trị luồng bằng sức chứa lát cắt.'),
   me('Dựng ví dụ làm Ford–Fulkerson dùng DFS chạy 2·10^9 lần lặp, rồi giải thích vì sao Edmonds–Karp chạy 2 lần.','Cải thiện thuật toán','Khó','Hai cạnh 10^9 và một cạnh giữa sức chứa 1.'),
-  me('Chuyển bài ghép cặp 3 người - 3 việc thành bài luồng, giải bằng tay.','Mô hình hóa','TB','Thêm s và t, sức chứa 1.')
+  me('Chuyển bài ghép cặp 3 người - 3 việc thành bài luồng, giải bằng tay.','Mô hình hóa','TB','Thêm s và t, sức chứa 1.'),
+  me('Mỗi đỉnh trung gian của mạng 6 đỉnh có sức chứa riêng. Giải bằng cách tách đỉnh, rồi giải thích cách sửa thuật toán để không đổi đồ thị.','Mô hình hóa','Khó','Cung nội bộ v_in → v_out mang sức chứa c(v); luồng qua v tăng, giảm hay giữ nguyên tùy cách đường tăng luồng vào và ra v.')
  ]},
 {id:'ex-theory',sec:'s-proof',title:'Lý thuyết tự luận, chứng minh, độ phức tạp',
  pats:['Chọn thuật toán đúng cho từng điều kiện của đề.','Viết chứng minh ngắn (5–8 dòng) cho các định lý nền tảng.','Phân tích độ phức tạp bằng cách đếm số lần mỗi đỉnh/cạnh được xử lý.','Cho phản ví dụ.'],

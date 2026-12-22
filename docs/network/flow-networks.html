@@ -79,6 +79,42 @@ $$\max_f|f|=\min_{(S,T)}c(S,T).$$</p></div>
 </table></div>
 <p>Ký hiệu $|f^{*}|$ là giá trị luồng cực đại. Với sức chứa nguyên, mỗi lần tăng luồng làm giá trị tăng ít nhất $1$ nên số vòng lặp không vượt quá $|f^{*}|$, và mỗi vòng tốn $O(m)$ để tìm đường.</p>
 
+<h2>Cài đặt: làm việc trên đồ thị thặng dư</h2>
+<p>Khi viết mã, <b>mọi thao tác tăng luồng phải thực hiện trên đồ thị thặng dư $G_f$, không trên đồ thị chính $G$</b>. Đây là chỗ dễ sai nhất của phần cài đặt luồng, vì có hai lý do độc lập:</p>
+<ol>
+<li><b>Cung ngược chỉ tồn tại trong $G_f$.</b> Đồ thị đầu vào chỉ có các cung $(u,v)$; cung ngược $(v,u)$ với $c_f(v,u)=f(u,v)$ phải được tạo ra. Thiếu chúng, thuật toán không thể rút lại một quyết định đẩy luồng sai và dừng ở một luồng chưa cực đại.</li>
+<li><b>Đồ thị chính phải còn nguyên.</b> Sức chứa gốc $c$ cần cho việc kiểm chứng ($f\le c$), cho sức chứa của lát cắt, và cho các lần gọi sau với nguồn hoặc đích khác. Nếu trừ trực tiếp trên $G$, các giá trị này biến mất.</li>
+</ol>
+<p>Cách làm đúng được cài đặt ở <a href="ford-fulkerson.html">Đoạn mã 8-1</a>: sao chép sức chứa vào <code>res</code>, bổ sung cung ngược với sức chứa $0$, rồi chỉ sửa <code>res</code>. Hai lỗi ngược lại với cách làm này được minh họa dưới đây; cả hai đoạn mã đã được chạy để xác nhận kết quả.</p>
+<p><b>Lỗi 1: trừ sức chứa trên đồ thị chính và không có cung ngược.</b> Mạng dưới đây có luồng cực đại $2$ (qua $s\to a\to d\to t$ và $s\to c\to b\to t$). Tìm đường ngắn nhất theo thứ tự duyệt sẽ chọn $s\to a\to b\to t$ trước, và vì không thể rút lại cung $(a,b)$ nên không còn đường nào nữa.</p>
+<pre><code class="not_desired_behavior">def greedy_flow(capacity, s, t):
+    flow = 0
+    while True:
+        par = {s: None}; frontier = deque([s])
+        while frontier and t not in par:
+            u = frontier.popleft()
+            for v, c in capacity[u].items():
+                if c > 0 and v not in par: par[v] = u; frontier.append(v)
+        if t not in par: return flow
+        b, v = INF, t
+        while v != s: b = min(b, capacity[par[v]][v]); v = par[v]
+        v = t
+        while v != s: capacity[par[v]][v] -= b; v = par[v]    # main graph modified, no reverse arc
+        flow += b
+
+g = {'s': {'a': 1, 'c': 1}, 'a': {'b': 1, 'd': 1}, 'b': {'t': 1}, 'c': {'b': 1}, 'd': {'t': 1}, 't': {}}
+print(greedy_flow(g, 's', 't'))    # prints 1, but the maximum flow is 2</code></pre>
+<p><b>Lỗi 2: không sao chép đồ thị.</b> Thay đúng một dòng của <code>max_flow</code> ở Đoạn mã 8-1 (<code>res = capacity</code> thay cho dòng sao chép) vẫn cho giá trị luồng đúng, nhưng làm hỏng dữ liệu vào, nên bước sau đó không còn tính được lát cắt:</p>
+<pre><code class="not_desired_behavior">def max_flow_inplace(capacity, s, t):
+    res = capacity                  # no copy: the input graph is overwritten
+    ...                             # the rest is identical to max_flow in Listing 8-1
+
+cap = {'s': {'a': 10, 'b': 10}, 'a': {'b': 2, 't': 8}, 'b': {'t': 10}, 't': {}}
+flow, res = max_flow_inplace(cap, 's', 't')      # flow == 18, which is correct
+print(cap['s'])                                  # {'a': 2, 'b': 0}: the original capacities are gone
+S, cut = min_cut(cap, res, 's')
+print(sum(cap[u][v] for u, v in cut))            # prints 0, but the cut capacity must be 18</code></pre>
+
 <div class="note"><h4 class="note-title">Lỗi thường gặp</h4>
 <ul>
 <li>Quên cung ngược: nếu chỉ dùng cung thuận thì thuật toán có thể dừng ở một luồng chưa cực đại.</li>

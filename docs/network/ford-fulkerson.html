@@ -51,6 +51,16 @@
 <div class="note"><h4 class="note-title">Trường hợp xấu</h4>
 <p>Xét mạng gồm $s\to a$, $s\to b$, $a\to t$, $b\to t$ mỗi cung có sức chứa $M$ lớn và cung $a\to b$ có sức chứa $1$. Nếu DFS luôn chọn đường $s\to a\to b\to t$ rồi đường $s\to b\to a\to t$ (qua cung ngược), mỗi vòng chỉ tăng được $1$ đơn vị và thuật toán cần $2M$ vòng thay vì $2$. Với sức chứa không nguyên, thuật toán thậm chí có thể không dừng. Edmonds–Karp loại bỏ hiện tượng này bằng cách chọn đường ngắn nhất.</p></div>
 
+<h2>Hạn chế của Ford–Fulkerson</h2>
+<p>Phương pháp Ford–Fulkerson luôn cho đáp án đúng khi nó dừng, nhưng việc dừng và tốc độ dừng không được đảm bảo tốt:</p>
+<ol>
+<li><b>Thời gian giả đa thức.</b> Số vòng lặp có thể tỉ lệ với giá trị sức chứa, không chỉ với kích thước đồ thị: hai cung có sức chứa $10^{9}$ cùng một cung giữa có sức chứa $1$ có thể buộc thuật toán chạy $2\cdot10^{9}$ vòng (xem ghi chú “Trường hợp xấu”).</li>
+<li><b>Hiệu năng phụ thuộc thứ tự duyệt.</b> DFS không cam kết gì về độ dài của đường tăng luồng, nên một đầu vào đối nghịch luôn có thể ép mỗi vòng chỉ tăng được một đơn vị.</li>
+<li><b>Sức chứa không nguyên.</b> Với sức chứa vô tỉ, ví dụ kinh điển cho thấy thuật toán có thể không bao giờ dừng, và dãy giá trị luồng hội tụ về một số nhỏ hơn luồng cực đại.</li>
+</ol>
+<div class="note"><h4 class="note-title">Cách khắc phục: Edmonds–Karp</h4>
+<p>Chỉ cần chọn đường tăng luồng có <b>ít cung nhất</b>, tức thay DFS bằng <b>BFS</b>. Đó là <a href="edmonds-karp.html">Edmonds–Karp</a>: số lần tăng luồng tối đa $O(nm)$ và thời gian $O(nm^{2})$, không phụ thuộc vào giá trị sức chứa, và đúng cho cả sức chứa thực. Cần nhớ cho đúng: <b>DFS là của Ford–Fulkerson, BFS là của Edmonds–Karp</b>.</p></div>
+
 <h2>Cài đặt</h2>
 <p>Hàm <code>max_flow</code> dưới đây dùng chung cho Ford–Fulkerson và Edmonds–Karp; tham số <code>bfs=False</code> chọn duyệt kiểu ngăn xếp.</p>
 <figure class="listing" id="listing-8-1"><pre><code data-code="flow"></code></pre><figcaption><span class="caption"><a class="caption-label" href="#listing-8-1">Đoạn mã 8-1</a>: Luồng cực đại, lát cắt cực tiểu và ghép cặp trên đồ thị hai phía</span></figcaption></figure>

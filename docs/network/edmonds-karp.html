@@ -56,6 +56,9 @@
 <div class="note"><h4 class="note-title">So sánh với Ford–Fulkerson</h4>
 <p>Khi $|f^{*}|$ nhỏ hơn $nm$ rất nhiều, Ford–Fulkerson với DFS có thể nhanh hơn trong thực tế; khi sức chứa lớn hoặc không nguyên, Edmonds–Karp có chặn trên đảm bảo còn Ford–Fulkerson thì không. Ở mức độ cài đặt, hai thuật toán chỉ khác một dòng: lấy phần tử đầu hàng đợi (BFS) hay đỉnh ngăn xếp (DFS).</p></div>
 
+<div class="note"><h4 class="note-title">Dễ nhầm</h4>
+<p>Thuật toán thay thế Ford–Fulkerson là Edmonds–Karp với <b>BFS</b>, không phải với DFS. Nếu ghi chú ghi “Edmonds–Karp dùng DFS” thì đó là nhầm lẫn: DFS chính là cách tìm đường làm Ford–Fulkerson có các hạn chế đã nêu ở <a href="ford-fulkerson.html">chương trước</a>.</p></div>
+
 <h2>Cài đặt</h2>
 <p>Dùng hàm <code>max_flow(capacity, s, t)</code> ở <a href="ford-fulkerson.html">Đoạn mã 8-1</a> với tham số mặc định <code>bfs=True</code>.</p>
 <pre><code>cap = {'s': {'a': 10, 'b': 10}, 'a': {'b': 2, 't': 8}, 'b': {'t': 10}, 't': {}}

@@ -1456,6 +1456,54 @@ window.QUIZ = {
     "Nguồn và đích không bảo toàn.",
     "Cung có thể còn dư sức chứa; điều kiện này không đòi hỏi mọi cung đầy."
    ]
+  },
+  {
+   "q": "Khi cài đặt luồng cực đại, các bước tăng luồng phải thực hiện trên",
+   "o": [
+    "đồ thị chính $G$, trừ trực tiếp sức chứa của các cung",
+    "đồ thị thặng dư, tức bản sao của sức chứa có thêm cung ngược",
+    "đồ thị đã đảo chiều mọi cung",
+    "một cây khung của $G$"
+   ],
+   "a": 1,
+   "why": [
+    "Trừ trên $G$ làm mất sức chứa gốc và không có cung ngược để rút lại luồng.",
+    "Đồ thị thặng dư giữ nguyên $G$, chứa cung ngược, và là nơi cập nhật $c_f$ sau mỗi lần tăng luồng.",
+    "Đảo chiều mọi cung không tạo ra cung ngược với sức chứa thặng dư $c_f(v,u)=f(u,v)$.",
+    "Luồng không được tìm trên cây khung."
+   ]
+  },
+  {
+   "q": "Hạn chế nào sau đây là của Ford–Fulkerson dùng DFS?",
+   "o": [
+    "Không bao giờ cho được luồng cực đại",
+    "Chỉ chạy được khi sức chứa là số nguyên lẻ",
+    "Chỉ chạy được trên đồ thị vô hướng",
+    "Số vòng lặp có thể tỉ lệ với giá trị sức chứa, nên thời gian chỉ là giả đa thức"
+   ],
+   "a": 3,
+   "why": [
+    "Khi dừng, thuật toán luôn cho luồng cực đại; vấn đề là tốc độ và khả năng dừng.",
+    "Sức chứa nguyên bất kỳ đều dùng được.",
+    "Thuật toán làm việc trên đồ thị có hướng.",
+    "Thời gian là $O(m\\,|f^{*}|)$ với sức chứa nguyên; một đầu vào xấu có thể buộc chạy rất nhiều vòng."
+   ]
+  },
+  {
+   "q": "Một cài đặt chỉ trừ sức chứa của các cung thuận trên đường tăng luồng và không tạo cung ngược. Hệ quả có thể xảy ra là",
+   "o": [
+    "luồng vượt sức chứa của một cung",
+    "thuật toán dừng ở một luồng chưa cực đại",
+    "thuật toán lặp vô hạn với sức chứa nguyên",
+    "luồng đúng nhưng lát cắt sai"
+   ],
+   "a": 1,
+   "why": [
+    "Việc trừ sức chứa giữ luồng không vượt sức chứa.",
+    "Không rút lại được một quyết định đẩy luồng sai nên có thể không còn đường tăng luồng dù luồng chưa cực đại.",
+    "Mỗi vòng làm giảm tổng sức chứa còn lại nên thuật toán vẫn dừng.",
+    "Lát cắt chỉ đúng khi luồng cực đại; ở đây luồng đã sai."
+   ]
   }
  ],
  "edmonds-karp": [
@@ -1617,6 +1665,120 @@ window.QUIZ = {
     "Chu trình không liên quan đến điều kiện dừng.",
     "Thuật toán chạy bình thường với số thực.",
     "Chặn $O(nm)$ không phụ thuộc giá trị sức chứa."
+   ]
+  },
+  {
+   "q": "Về mặt cài đặt, Edmonds–Karp khác Ford–Fulkerson dùng DFS ở điểm nào?",
+   "o": [
+    "Dùng thêm một hàng đợi ưu tiên theo sức chứa",
+    "Không dùng đồ thị thặng dư",
+    "Lấy đỉnh tiếp theo từ hàng đợi thay vì ngăn xếp",
+    "Chạy trên đồ thị vô hướng"
+   ],
+   "a": 2,
+   "why": [
+    "Sức chứa không được dùng để chọn đường.",
+    "Cả hai thuật toán đều làm việc trên đồ thị thặng dư.",
+    "BFS lấy đỉnh từ đầu hàng đợi, nên đường tìm được luôn có ít cung nhất.",
+    "Cả hai làm việc trên mạng có hướng."
+   ]
+  }
+ ],
+ "flow-node": [
+  {
+   "q": "Mỗi đỉnh trung gian $v$ có sức chứa $c(v)$. Cách đổi đồ thị chuẩn là",
+   "o": [
+    "cộng $c(v)$ vào sức chứa mọi cung ra khỏi $v$",
+    "xóa $v$ và nối trực tiếp các đỉnh kề",
+    "tách $v$ thành $v_{\\text{in}}\\to v_{\\text{out}}$ với sức chứa $c(v)$",
+    "đặt sức chứa $c(v)$ cho mọi cung vào $v$"
+   ],
+   "a": 2,
+   "why": [
+    "Cộng thêm sức chứa làm nới lỏng, không giới hạn đỉnh.",
+    "Xóa đỉnh làm mất ràng buộc.",
+    "Mọi luồng qua $v$ phải đi qua cung mới, nên giới hạn $c(v)$ được áp dụng cho cả đỉnh.",
+    "Nhiều cung vào cùng lúc vẫn có thể vượt $c(v)$ khi cộng lại."
+   ]
+  },
+  {
+   "q": "Sau khi tách đỉnh $v$, các cung của đồ thị gốc được nối như thế nào?",
+   "o": [
+    "Cung vào $v$ trỏ tới $v_{\\text{out}}$, cung ra xuất phát từ $v_{\\text{in}}$",
+    "Mọi cung gắn với $v_{\\text{in}}$",
+    "Mọi cung gắn với $v_{\\text{out}}$",
+    "Cung vào $v$ trỏ tới $v_{\\text{in}}$, cung ra khỏi $v$ xuất phát từ $v_{\\text{out}}$"
+   ],
+   "a": 3,
+   "why": [
+    "Chiều này làm cung nội bộ bị đi ngược.",
+    "Khi đó luồng không đi qua cung nội bộ và ràng buộc mất tác dụng.",
+    "Cũng làm cung nội bộ không được dùng.",
+    "Luồng đi vào $v_{\\text{in}}$, qua cung có sức chứa $c(v)$, rồi rời $v_{\\text{out}}$."
+   ]
+  },
+  {
+   "q": "Nếu tách mọi đỉnh của mạng có $n$ đỉnh và $m$ cung, đồ thị mới có",
+   "o": [
+    "$n$ đỉnh và $2m$ cung",
+    "$2n$ đỉnh và $m+n$ cung",
+    "$2n$ đỉnh và $2m$ cung",
+    "$n+m$ đỉnh và $m$ cung"
+   ],
+   "a": 1,
+   "why": [
+    "Số đỉnh phải tăng gấp đôi.",
+    "Mỗi đỉnh thành hai, và có thêm một cung nội bộ cho mỗi đỉnh, giữ nguyên $m$ cung cũ.",
+    "Số cung cũ không nhân đôi.",
+    "Số đỉnh không tăng thêm $m$."
+   ]
+  },
+  {
+   "q": "Mạng $s\\to a\\ (10)$, $s\\to b\\ (10)$, $a\\to b\\ (2)$, $a\\to t\\ (8)$, $b\\to t\\ (10)$ có luồng cực đại $18$. Nếu thêm $c(a)=5$ và $c(b)=7$ thì luồng cực đại là",
+   "o": [
+    "$18$",
+    "$5$",
+    "$17$",
+    "$12$"
+   ],
+   "a": 3,
+   "why": [
+    "Đó là giá trị khi chưa có giới hạn đỉnh.",
+    "Chỉ $a$ bị giới hạn; $b$ vẫn nhận thêm.",
+    "Không có đường đi hay lát cắt nào cho giá trị này.",
+    "Tổng luồng qua $a$ và $b$ không quá $5+7=12$, và $12$ đạt được bằng $s\\to a\\to t$ năm đơn vị cùng $s\\to b\\to t$ bảy đơn vị."
+   ]
+  },
+  {
+   "q": "Giải bằng cách sửa thuật toán, một đường tăng luồng vào $v$ bằng cung thuận và rời $v$ bằng cung ngược. Luồng qua $v$ thay đổi thế nào?",
+   "o": [
+    "tăng $b$",
+    "giảm $b$",
+    "không đổi",
+    "tăng $2b$"
+   ],
+   "a": 2,
+   "why": [
+    "Chỉ khi vào và ra đều bằng cung thuận thì luồng qua $v$ tăng $b$.",
+    "Giảm $b$ khi vào và ra đều bằng cung ngược.",
+    "Luồng vào tăng $b$ qua cung thuận và luồng vào giảm $b$ qua cung ngược, nên tổng không đổi.",
+    "Không có trường hợp nào tăng gấp đôi."
+   ]
+  },
+  {
+   "q": "Khi sửa thuật toán để xử lý sức chứa trên đỉnh, vì sao phép tìm đường phải theo trạng thái $(v,\\text{in})$, $(v,\\text{out})$ chứ không chỉ theo đỉnh $v$?",
+   "o": [
+    "Để BFS chạy nhanh hơn $O(n+m)$",
+    "Để nhớ đỉnh được vào bằng cung thuận hay cung ngược, vì điều đó quyết định có dùng sức chứa của $v$ hay không",
+    "Để tránh phải tạo cung ngược",
+    "Để sức chứa của các cung không còn bị kiểm tra"
+   ],
+   "a": 1,
+   "why": [
+    "Số trạng thái chỉ gấp đôi, không làm BFS nhanh hơn.",
+    "Chỉ vào và ra đều bằng cung thuận mới tăng luồng qua $v$; vào hoặc ra bằng cung ngược thì luồng qua $v$ không tăng.",
+    "Cung ngược vẫn cần, vì đường tăng luồng có thể hủy luồng.",
+    "Sức chứa của cung vẫn được kiểm tra như cũ."
    ]
   }
  ]
