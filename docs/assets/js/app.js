@@ -75,20 +75,21 @@ function initLab(){
 }
 
 /* ====================== Small calculators ====================== */
-function fmtBig(x){return x<1e6?Math.round(x).toLocaleString('vi-VN'):x.toExponential(2).replace('e+','×10^');}
+function sci(x,d){const [m,e]=x.toExponential(d).split('e+');return `$${m.replace('.','{,}')}\\times10^{${e}}$`;}   // TeX scientific notation, decimal comma
+function fmtBig(x){return x<1e6?Math.round(x).toLocaleString('vi-VN'):sci(x,2);}
 function fmtTime(sec){
   if(sec<1)return 'dưới 1 giây';if(sec<60)return Math.round(sec)+' giây';if(sec<3600)return Math.round(sec/60)+' phút';
   if(sec<86400)return Math.round(sec/3600)+' giờ';if(sec<31557600)return Math.round(sec/86400)+' ngày';
-  const y=sec/31557600;return y<1e6?Math.round(y).toLocaleString('vi-VN')+' năm':y.toExponential(1).replace('e+','×10^')+' năm';
+  const y=sec/31557600;return y<1e6?Math.round(y).toLocaleString('vi-VN')+' năm':sci(y,1)+' năm';
 }
 function initTsp(){
   const r=document.getElementById('tsp-n');if(!r)return;
   const run=()=>{
     const n=+r.value;document.getElementById('tsp-nv').textContent=n;
     let f=1;for(let i=2;i<=n-1;i++)f*=i;const hk=Math.pow(2,n)*n*n,ops=1e8;
-    document.getElementById('tsp-out').innerHTML=`<table><thead><tr><th>Cách làm</th><th class="n">Số phép tính</th><th class="n">Thời gian (10<sup>8</sup> phép/giây)</th></tr></thead><tbody>
-    <tr><td>Vét cạn, (n−1)! tour</td><td class="n">${fmtBig(f)}</td><td class="n">${fmtTime(f/ops)}</td></tr>
-    <tr><td>Held–Karp, 2<sup>n</sup>·n²</td><td class="n">${fmtBig(hk)}</td><td class="n">${fmtTime(hk/ops)}</td></tr></tbody></table>`;
+    document.getElementById('tsp-out').innerHTML=`<table><thead><tr><th>Cách làm</th><th class="n">Số phép tính</th><th class="n">Thời gian ($10^8$ phép/giây)</th></tr></thead><tbody>
+    <tr><td>Vét cạn, $(n-1)!$ tour</td><td class="n">${fmtBig(f)}</td><td class="n">${fmtTime(f/ops)}</td></tr>
+    <tr><td>Held–Karp, $2^n n^2$</td><td class="n">${fmtBig(hk)}</td><td class="n">${fmtTime(hk/ops)}</td></tr></tbody></table>`;labMath(document.getElementById('tsp-out'));
   };
   r.addEventListener('input',run);run();
 }
@@ -96,9 +97,9 @@ function initEulerCalc(){
   const r=document.getElementById('eu-n');if(!r)return;
   const run=()=>{
     const n=+r.value;document.getElementById('eu-nv').textContent=n;const m=n*(n-1)/2;
-    document.getElementById('eu-out').innerHTML=`<table><thead><tr><th>Đồ thị đầy đủ K<sub>${n}</sub> (m = ${fmtBig(m)})</th><th class="n">Số phép tính</th><th class="n">Thời gian (10<sup>8</sup>/giây)</th></tr></thead><tbody>
-    <tr><td>Fleury, |E|²</td><td class="n">${fmtBig(m*m)}</td><td class="n">${fmtTime(m*m/1e8)}</td></tr>
-    <tr><td>Hierholzer, |E|</td><td class="n">${fmtBig(m)}</td><td class="n">${fmtTime(m/1e8)}</td></tr></tbody></table>`;
+    document.getElementById('eu-out').innerHTML=`<table><thead><tr><th>Đồ thị đầy đủ $K_{${n}}$, $m$ = ${fmtBig(m)}</th><th class="n">Số phép tính</th><th class="n">Thời gian ($10^8$/giây)</th></tr></thead><tbody>
+    <tr><td>Fleury, $|E|^2$</td><td class="n">${fmtBig(m*m)}</td><td class="n">${fmtTime(m*m/1e8)}</td></tr>
+    <tr><td>Hierholzer, $|E|$</td><td class="n">${fmtBig(m)}</td><td class="n">${fmtTime(m/1e8)}</td></tr></tbody></table>`;labMath(document.getElementById('eu-out'));
   };
   r.addEventListener('input',run);run();
 }
@@ -107,10 +108,10 @@ function initChooser(){
   const run=()=>{
     const w=document.getElementById('ch-w').value,neg=document.getElementById('ch-neg').value,sc=document.getElementById('ch-scope').value;
     let t;
-    if(w==='no')t=sc==='one'?'<b>BFS</b>: O(n+m). Đường có ít cạnh nhất. Không cần heap.':'<b>BFS từ mỗi đỉnh</b>: O(n(n+m)); với n nhỏ và cần cả ma trận khoảng cách thì Floyd–Warshall viết ngắn hơn.';
-    else if(neg==='no')t=sc==='one'?'<b>Dijkstra</b>: O((n+m) log n) với heap, O(n²) với mảng (đồ thị dày).':'<b>Floyd–Warshall</b> O(n³) khi n nhỏ (≲ 400) và cần ma trận; hoặc <b>Dijkstra n lần</b> O(n(n+m) log n) khi đồ thị thưa.';
-    else t=sc==='one'?'<b>Bellman–Ford</b>: O(nm), phát hiện được chu trình âm. Dijkstra sai vì cố định nhãn quá sớm.':'<b>Floyd–Warshall</b>: O(n³), chu trình âm hiện ra ở d[i][i] &lt; 0.';
-    document.getElementById('ch-out').innerHTML=t;
+    if(w==='no')t=sc==='one'?'<b>BFS</b>: $O(n+m)$. Đường có ít cạnh nhất. Không cần heap.':'<b>BFS từ mỗi đỉnh</b>: $O(n(n+m))$; với $n$ nhỏ và cần cả ma trận khoảng cách thì Floyd–Warshall viết ngắn hơn.';
+    else if(neg==='no')t=sc==='one'?'<b>Dijkstra</b>: $O((n+m)\\log n)$ với heap, $O(n^2)$ với mảng (đồ thị dày).':'<b>Floyd–Warshall</b> $O(n^3)$ khi $n$ nhỏ ($n \\lesssim 400$) và cần ma trận; hoặc <b>Dijkstra $n$ lần</b> $O(n(n+m)\\log n)$ khi đồ thị thưa.';
+    else t=sc==='one'?'<b>Bellman–Ford</b>: $O(nm)$, phát hiện được chu trình âm. Dijkstra sai vì cố định nhãn quá sớm.':'<b>Floyd–Warshall</b>: $O(n^3)$, chu trình âm hiện ra ở $d(i,i) < 0$.';
+    const o=document.getElementById('ch-out');o.innerHTML=t;labMath(o);
   };
   ids.forEach(i=>document.getElementById(i).addEventListener('change',run));run();
 }
