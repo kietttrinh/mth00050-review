@@ -581,10 +581,12 @@
     svg.setAttribute('class', 'pt-arrows'); svg.setAttribute('width', box.width); svg.setAttribute('height', box.height);
     [].forEach.call(grid.querySelectorAll('.ptr'), function (dot) {
       var o = grid.querySelector('.pt-obj[data-id="' + dot.dataset.t + '"]'); if (!o) return;
-      var a = dot.getBoundingClientRect(), b = o.getBoundingClientRect();
-      var x1 = a.left + a.width / 2 - box.left, y1 = a.top + a.height / 2 - box.top, x2 = b.left - box.left - 3, y2 = b.top - box.top + 20;
-      var dx = Math.max(26, Math.abs(x2 - x1) / 2), path = document.createElementNS(NS, 'path');
-      path.setAttribute('d', 'M' + x1 + ' ' + y1 + ' C' + (x1 + dx) + ' ' + y1 + ' ' + (x2 - dx) + ' ' + y2 + ' ' + x2 + ' ' + y2);
+      var a = dot.getBoundingClientRect(), inner = o.querySelector('table, .pt-seq, .pt-empty') || o, b = inner.getBoundingClientRect();
+      var x1 = a.left + a.width / 2 - box.left, y1 = a.top + a.height / 2 - box.top;
+      var x2 = b.left - box.left - 2, y2 = b.top - box.top + Math.min(11, b.height / 2);      // first row of the object
+      var frame = dot.closest('.pt-frame'), out = frame ? frame.getBoundingClientRect().right - box.left + 30 : x1 + 30;   // leave the frame before bending
+      var path = document.createElementNS(NS, 'path');
+      path.setAttribute('d', 'M' + x1 + ' ' + y1 + ' C' + Math.max(x1 + 30, out) + ' ' + y1 + ' ' + (x2 - 30) + ' ' + y2 + ' ' + (x2 - 8) + ' ' + y2 + ' L' + x2 + ' ' + y2);
       var head = document.createElementNS(NS, 'polygon');
       head.setAttribute('points', x2 + ',' + y2 + ' ' + (x2 - 8) + ',' + (y2 - 4.5) + ' ' + (x2 - 8) + ',' + (y2 + 4.5));
       svg.appendChild(path); svg.appendChild(head);

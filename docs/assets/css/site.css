@@ -133,9 +133,11 @@ figure.fig.trace, figure.fig.trace > figcaption, .trace-box { text-align: left; 
 .trace-graph { position: sticky; top: 64px; align-self: flex-start; }
 .trace-graph canvas { max-width: 560px; }
 .trace-graph canvas { display: block; width: 100%; height: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; }
-.trace-side { flex: 1.25 1 340px; min-width: 260px; font-size: .92em; }
-.trace-now { margin: 0 0 .7em; padding: .35em .8em; border-inline-start: 3px solid var(--links); background: var(--quote-bg); min-height: 3em; }
-.trace-now p { margin: .3em 0; }
+.trace-side { flex: 1.25 1 340px; min-width: 260px; }
+.trace-vars { font-size: .92em; }
+/* The step caption looks like every other quote box on the page (upstream blockquote). */
+.trace-now { margin: 0 0 1em; padding: 0 20px; color: var(--fg); background: var(--quote-bg); border-block: .1em solid var(--quote-border); }
+.trace-now p { margin: 1em 0; }
 .trace-vars { position: relative; }
 .pt-grid { position: relative; display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 46px; align-items: start; }
 .pt-head { margin-bottom: 6px; font-weight: 700; font-size: .85em; color: var(--muted); }
