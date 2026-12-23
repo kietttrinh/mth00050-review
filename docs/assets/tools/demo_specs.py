@@ -19,7 +19,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from tracer import lit, split_graph, with_reverse   # noqa: E402
+from tracer import lit, split_graph, with_reverse, match_graph   # noqa: E402
 
 
 def quiet(f, *a):
@@ -536,19 +536,21 @@ def build_demos(add, code, GRAPHS, adjacency):
         pcfg=[['resid', 'res'], ['n', 'S', 'fix'], ['n1', 'u', 'cur'], ['e', 'cut', 'rej']],
         expect=lambda r: len(r[1]) >= 1)
 
+    GRAPHS['MATCHN'] = with_reverse(match_graph(['x1', 'x2', 'x3'], ['y1', 'y2', 'y3'], [('x1', 'y1'), ('x1', 'y2'), ('x2', 'y1'), ('x3', 'y2'), ('x3', 'y3')]), 16)
     GRAPHS['MATCH'] = {'nodes': {'x1': [70, 60], 'x2': [70, 150], 'x3': [70, 240], 'y1': [440, 60], 'y2': [440, 150], 'y3': [440, 240]},
                        'edges': [dict(u=u, v=v, w=None) for u, v in
                                  [('x1', 'y1'), ('x1', 'y2'), ('x2', 'y1'), ('x3', 'y2'), ('x3', 'y3')]], 'h': 300}
     m_edges = [(e['u'], e['v']) for e in GRAPHS['MATCH']['edges']]
-    add('max_matching', 'max_matching(left, right, edges)', 'MATCH', 'gen', code['flow'], 'max_matching',
+    add('max_matching', 'max_matching(left, right, edges)', 'MATCHN', 'gen', code['flow'], 'max_matching',
         [r"cap = \{'S'", r'for u, v in edges: cap\[u\]\[v\] = 1', r'return max_flow'],
         ['Dựng mạng luồng: nguồn S nối tới mọi đỉnh bên trái, mọi đỉnh bên phải nối tới đích T, mỗi cung dung lượng 1. cap = {cap}.',
          'Mỗi cạnh ({u}, {v}) của đồ thị hai phần thành một cung trái đến phải dung lượng 1.',
-         'Luồng cực đại trong mạng này bằng kích thước ghép cặp cực đại: {_ret}.'],
-        ['cap', 'u', 'v', 'edges', '_ret'],
+         'Luồng cực đại trong mạng này bằng kích thước ghép cặp cực đại: {_ret}. Trong đồ thị thặng dư, mỗi cung ngược cam y → x là một cặp đã ghép.'],
+        ['cap', 'u', 'v', 'edges', '_ret', 'cur=[(u, v)] if "u" in globals() and "_ret" not in globals() else []',
+         'res=max_flow(cap, "S", "T")[1] if "_ret" in globals() else {}'],
         lambda ns: ns['max_matching'](['x1', 'x2', 'x3'], ['y1', 'y2', 'y3'], m_edges),
-        callstr="max_matching(['x1', 'x2', 'x3'], ['y1', 'y2', 'y3'], edges)", hide=[],
-        pcfg=[['e', 'edges', 'dim']], expect=lambda r: r == 3)
+        callstr="max_matching(['x1', 'x2', 'x3'], ['y1', 'y2', 'y3'], edges)", hide=['cur', 'res'],
+        pcfg=[['resid', 'res'], ['built', 'cap'], ['e', 'cur', 'pick']], expect=lambda r: r == 3)
 
     # ------------------------------------------------------------------ network/min-cut-modeling.html
     GRAPHS['NF'] = {'nodes': {'s': [60, 150], 'a': [230, 60], 'b': [230, 240], 't': [420, 150]},
@@ -557,6 +559,7 @@ def build_demos(add, code, GRAPHS, adjacency):
     nf_cap = {'s': {'a': 3, 'b': 2}, 'a': {'t': 2, 'b': 1}, 'b': {'t': 3}}
     nf_node = {'a': 2}
     GRAPHS['NFS'] = split_graph(nf_cap, nf_node, {'s': [75, 150], 'a': [275, 60], 'b': [275, 240], 't': [485, 150]})
+    GRAPHS['NFSR'] = with_reverse(GRAPHS['NFS'])
     add('max_flow_node_search', 'max_flow_node_search(capacity, node_cap, s, t)', 'NF', 'gen', code['flow_node_search'], 'max_flow_node_search',
         [r'flow = 0$', r'if goal not in move: break', r'flow \+= b'],
         ['Chưa có luồng: flow = 0. Dưới mỗi đỉnh là luồng đã đi qua / dung lượng của đỉnh (∞ nếu đỉnh không bị giới hạn).',
@@ -583,15 +586,15 @@ def build_demos(add, code, GRAPHS, adjacency):
     def _bn(ns):
         fl, res = ns['max_flow_node_cap'](nf_cap, nf_node, 's', 't')
         return ns['bottleneck_vertices'](res, nf_node, 's')
-    add('bottleneck_vertices', 'bottleneck_vertices(res, node_cap, s)', 'NFS', 'gen', code['flow'] + '\n' + code['flow_node'], 'bottleneck_vertices',
+    add('bottleneck_vertices', 'bottleneck_vertices(res, node_cap, s)', 'NFSR', 'gen', code['flow'] + '\n' + code['flow_node'], 'bottleneck_vertices',
         [r"seen, stack = \{\(s, 'in'\)\}", r'x = stack\.pop\(\)', r'return sorted'],
-        ['Bắt đầu từ (s, in) trên đồ thị thặng dư đã tách đôi.',
+        ['Bắt đầu từ (s, in) trên đồ thị thặng dư của mạng tách đôi: chỉ đi theo cung còn dung lượng thặng dư dương; cung ngược cam mang luồng có thể hoàn lại.',
          'Lấy {x} ra khỏi ngăn xếp và mở rộng theo các cung còn dung lượng thặng dư dương. Đã tới: {seen}.',
          'Đỉnh v là nút cổ chai khi (v, in) tới được nhưng (v, out) thì không: chính dung lượng của v nằm trong lát cắt nhỏ nhất. Kết quả {_ret}.'],
-        ['seen', 'stack', 'x', 'reach=sorted({a[0] for a in seen})', '_ret', 'lab={x: "c=%s" % node_cap.get(x, "∞") for x in set(capacity) | {y for u in capacity for y in capacity[u]}}'],
+        ['res', 'seen', 'stack', 'x', 'reach=sorted({a[0] for a in seen})', '_ret', 'lab={x: "c=%s" % node_cap.get(x, "∞") for x in set(capacity) | {y for u in capacity for y in capacity[u]}}'],
         None, src="capacity = " + lit(nf_cap, 'capacity') + "\nnode_cap = {'a': 2}\nflow, res = max_flow_node_cap(capacity, node_cap, 's', 't')\nbottleneck_vertices(res, node_cap, 's')",
         hide=['res', 'lab'],
-        pcfg=[['split', 'split'], ['n', 'seen', 'fix'], ['n1', 'x', 'cur'], ['vbox', 'lab', 'Dung lượng đỉnh', 'Dung lượng']], expect=lambda r: r == ['a'])
+        pcfg=[['split', 'split'], ['resid', 'res'], ['n', 'seen', 'fix'], ['n1', 'x', 'cur'], ['vbox', 'lab', 'Dung lượng đỉnh', 'Dung lượng']], expect=lambda r: r == ['a'])
 
     # ------------------------------------------------------------------ tree/traversal-bst.html
     SH = 'shape=_shape(root)'             # the whole tree, held in the global name `root` that the input text defines

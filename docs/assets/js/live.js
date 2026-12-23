@@ -201,7 +201,7 @@
       var payload = {
         snippet: listing(base), func: base.func, code: st.code, src: st.src, watch: base.watch,
         mark_lines: codeChanged ? null : lines, all_locals: codeChanged, same_input: !srcChanged, max_steps: MAX_STEPS,
-        gtree: base.gtree || null, gpar: base.gpar || null, gheap: base.gheap || null, gsplit: !!base.gsplit, gresid: !!base.gresid,
+        gtree: base.gtree || null, gpar: base.gpar || null, gheap: base.gheap || null, gsplit: !!base.gsplit, gresid: !!base.gresid, gmatch: !!base.gmatch,
         positions: (window.GRAPHS[base.graph] || {}).nodes || null
       };
       R.send('run', JSON.stringify(payload), function (s) {

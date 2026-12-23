@@ -75,13 +75,15 @@
   function residual(c, res, e, el) {
     var mode = c.mode || 'orig';
     c.G.edges.forEach(function (ed, k) {
-      var r = res && res[ed.u] ? res[ed.u][ed.v] : undefined;
+      if (ed.orig) return;                           // an arc of the picture that the network is drawn from, not of the network
+      var r = res && res[ed.u] ? res[ed.u][ed.v] : undefined, cap = ed.w, num = typeof cap === 'number';
       if (ed.back) {
-        if (mode === 'res' && r > 0) { el[k] = r; e[k] = 'back'; } else e[k] = 'off';
+        if (mode === 'res' && r > 0) { el[k] = fin(r); e[k] = 'back'; } else e[k] = 'off';
       } else if (mode === 'res') {
-        if (r === undefined) r = ed.w;
-        el[k] = r; e[k] = r > 0 ? '' : 'off';
-      } else el[k] = (r === undefined ? ed.w : ed.w - r) + '/' + ed.w;
+        if (r === undefined) r = num ? cap : Infinity;
+        el[k] = fin(r); e[k] = r > 0 ? '' : 'off';
+      } else if (num) el[k] = (r === undefined ? cap : cap - r) + '/' + cap;
+      else { var f = res && res[ed.v] ? res[ed.v][ed.u] : 0; el[k] = (f || 0) + '/' + cap; }     // unbounded arc: the flow is what the reverse arc holds
     });
   }
 
@@ -117,6 +119,9 @@
         else if (kind === 'e') (v || []).forEach(function (p) { setEdge(e, edgeIdx(c.G, id(p[0]), id(p[1]), p.length > 2 ? p[2] : undefined), r[2]); });
         else if (kind === 'par') { for (var q in (v || {})) if (v[q] !== null) setEdge(e, edgeIdx(c.G, id(v[q]), q), r[2]); }
         else if (kind === 'resid') residual(c, v, e, el);
+        else if (kind === 'built') c.G.edges.forEach(function (ed, k) {     // arcs appear as the capacity dict gets them
+          if (!ed.back && !(v && v[ed.u] && v[ed.u][ed.v] !== undefined)) e[k] = 'off';
+        });
         else if (kind === 'eall') c.G.edges.forEach(function (_, k) { e[k] = r[2]; });
         else if (kind === 'up') { for (var w in (v || {})) if (id(v[w]) !== w) setEdge(e, edgeIdx(c.G, w, id(v[w])), r[2]); }
         else if (kind === 'tree') {               // nested [key, left, right]; slots missing from this snapshot are hidden
@@ -143,6 +148,7 @@
           var name = function (x) { var m = /^\(\s*'?(.*?)'?,\s*'(?:in|out)'\)$/.exec(x); return m ? m[1] : x; };
           var shown = {};
           c.G.edges.forEach(function (ed, k) {
+            if (ed.back) return;
             var su = side(ed.u), sv = side(ed.v), built;
             if (su === 'in' && sv === 'in') { built = full || have[outOf(ed.u) + '|' + ed.v]; e[k] = built ? 'off' : ''; }     // original arc
             else { built = full || have[ed.u + '|' + ed.v]; e[k] = built ? '' : 'off'; if (built) { shown[ed.u] = 1; shown[ed.v] = 1; } }

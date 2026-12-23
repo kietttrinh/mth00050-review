@@ -635,7 +635,8 @@ def with_reverse(graph, curve=34):
     residual graph. A viewer shows it only while the residual graph is on screen."""
     edges = [dict(e, dir=True) for e in graph['edges'] if not e.get('back')]
     have = {(e['u'], e['v']) for e in edges}
-    back = [dict(u=e['v'], v=e['u'], w=None, dir=True, back=True, curve=curve) for e in edges if (e['v'], e['u']) not in have]
+    back = [dict(u=e['v'], v=e['u'], w=None, dir=True, back=True, curve=curve) for e in edges
+            if (e['v'], e['u']) not in have and not e.get('orig')]
     return dict(graph, edges=edges + back)
 
 
@@ -664,7 +665,7 @@ def split_graph(capacity, node_cap, positions=None, half=34):
         x, y = base[v]
         nodes[str((v, 'in'))] = [round(x - half), round(y)]
         nodes[str((v, 'out'))] = [round(x + half), round(y)]
-    edges = [dict(u=str((str(u), 'in')), v=str((str(v), 'in')), w=_cap(c), dir=True) for u, x in capacity.items() for v, c in x.items()]
+    edges = [dict(u=str((str(u), 'in')), v=str((str(v), 'in')), w=_cap(c), dir=True, orig=True) for u, x in capacity.items() for v, c in x.items()]
     for v in names:
         c = (node_cap or {}).get(v)
         edges.append(dict(u=str((v, 'in')), v=str((v, 'out')), w=_cap(c) if c is not None else '\u221e', dir=True))
@@ -672,6 +673,19 @@ def split_graph(capacity, node_cap, positions=None, half=34):
         for v, c in x.items():
             edges.append(dict(u=str((str(u), 'out')), v=str((str(v), 'in')), w=_cap(c), dir=True))
     return {'nodes': nodes, 'edges': edges, 'h': 300, 'split': True}
+
+
+def match_graph(left, right, edges, positions=None):
+    """The flow network of a bipartite matching: S -> left -> right -> T, every arc of capacity 1."""
+    left, right = [str(x) for x in left], [str(x) for x in right]
+    def column(names, x):
+        n = len(names)
+        return {v: [x, round(150 if n == 1 else 40 + i * 220 / (n - 1))] for i, v in enumerate(names)}
+    nodes = {'S': [35, 150], 'T': [545, 150]}
+    nodes.update(column(left, 160))
+    nodes.update(column(right, 420))
+    arcs = [('S', u) for u in left] + [(str(u), str(v)) for u, v in edges] + [(v, 'T') for v in right]
+    return {'nodes': nodes, 'edges': [dict(u=u, v=v, w=1, dir=True) for u, v in arcs], 'h': 300}
 
 
 def _cap(c):
@@ -713,6 +727,13 @@ def run_live(payload):
         elif p.get('gsplit'):
             made = res.get('created') or {}
             graph = split_graph(made.get('capacity') or {}, made.get('node_cap') or {}, p.get('positions'))
+            if p.get('gresid'):
+                graph = with_reverse(graph)
+        elif p.get('gmatch'):
+            made = res.get('created') or {}
+            graph = match_graph(made.get('left') or [], made.get('right') or [], made.get('edges') or [])
+            if p.get('gresid'):
+                graph = with_reverse(graph, 16)
         elif not p.get('same_input'):
             graph = infer_graph(res.get('created') or {}, p.get('positions'))
             if graph is not None and p.get('gresid'):

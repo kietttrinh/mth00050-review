@@ -185,6 +185,8 @@ def build(code):
                 out[tid]['gsplit'] = True
             if rule[0] == 'resid':
                 out[tid]['gresid'] = True
+            if rule[0] == 'built':
+                out[tid]['gmatch'] = True
         if '.' in func:
             out[tid]['indent'] = 4
         if pcfg:
