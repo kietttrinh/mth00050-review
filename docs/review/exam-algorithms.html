@@ -88,21 +88,27 @@
     frontier = deque([s])
     while frontier:
         u = frontier.popleft() if bfs else frontier.pop()
-        if u in seen: continue                     # a vertex may be pushed several times
-        seen.add(u); order.append(u)
+        # a vertex may be pushed several times
+        if u in seen: continue
+        seen.add(u)
+        order.append(u)
         for v in graph[u]:
-            if v not in seen: frontier.append(v)
+            if v not in seen:
+                frontier.append(v)
     return order</code></pre>
 <p>Đánh dấu <code>seen</code> lúc lấy ra khỏi hàng đợi hoặc ngăn xếp cho kết quả đúng ở cả hai chế độ: với DFS, đỉnh đẩy vào trước vẫn có thể được đi tới sâu hơn qua đường khác, nên đánh dấu lúc đẩy vào sẽ làm thứ tự duyệt không còn là thứ tự DFS. Với BFS, cách này chỉ làm hàng đợi dài hơn (xem <a href="../graph/bfs-dfs.html">Chương 2</a>).</p>
 <h3>Khung tham lam theo heap (Dijkstra, Prim)</h3>
-<pre><code>def greedy(graph, s, key):                       # key(du, w) = du + w (Dijkstra) or w (Prim)
+<pre><code>def greedy(graph, s, key):
+    # key(du, w) = du + w (Dijkstra) or w (Prim)
     best, heap, tie = {}, [(0, 0, s)], count(1)
     while heap:
         d, _, u = heappop(heap)
-        if u in best: continue                    # stale entry
+        # stale entry
+        if u in best: continue
         best[u] = d
         for v, w in graph[u]:
-            if v not in best: heappush(heap, (key(d, w), next(tie), v))
+            if v not in best:
+                heappush(heap, (key(d, w), next(tie), v))
     return best</code></pre>
 <p>Khung này chỉ cho giá trị; muốn truy vết đường đi hoặc cạnh cây, lưu thêm cha khi đẩy vào heap, như trong các đoạn mã tương ứng.</p>
 <h3>Khung tăng đường (luồng)</h3>

@@ -73,7 +73,8 @@
 <p>Phản ví dụ này có thể kiểm tra bằng bản $O(n^2)$ ở Đoạn mã 3-1, bản không bao giờ cập nhật đỉnh đã cố định:</p>
 <pre><code class="not_desired_behavior">g = {'s': [('a', 2), ('b', 3)], 'a': [], 'b': [('a', -2)]}
 dist, _ = dijkstra_table(g, 's')
-print(dist['a'])    # prints 2, but the path s -> b -> a has length 1</code></pre>
+print(dist['a'])
+# prints 2, but the path s -&gt; b -&gt; a has length 1</code></pre>
 <p>Bản dùng heap trong cùng đoạn mã tình cờ cho đáp án đúng ở ví dụ này, vì nó cho phép đưa một đỉnh trở lại heap. Không được dựa vào điều đó: Dijkstra chỉ được chứng minh đúng khi mọi trọng số không âm, và với cạnh âm thời gian chạy của bản heap có thể tăng rất nhanh.</p>
 
 <div class="note"><h4 class="note-title">Độ phức tạp</h4>

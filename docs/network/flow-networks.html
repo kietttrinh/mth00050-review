@@ -92,30 +92,44 @@ $$\max_f|f|=\min_{(S,T)}c(S,T).$$</p></div>
 <pre><code class="not_desired_behavior">def greedy_flow(capacity, s, t):
     flow = 0
     while True:
-        par = {s: None}; frontier = deque([s])
+        par = {s: None}
+        frontier = deque([s])
         while frontier and t not in par:
             u = frontier.popleft()
             for v, c in capacity[u].items():
-                if c > 0 and v not in par: par[v] = u; frontier.append(v)
+                if c &gt; 0 and v not in par:
+                    par[v] = u
+                    frontier.append(v)
         if t not in par: return flow
         b, v = INF, t
-        while v != s: b = min(b, capacity[par[v]][v]); v = par[v]
+        while v != s:
+            b = min(b, capacity[par[v]][v])
+            v = par[v]
         v = t
-        while v != s: capacity[par[v]][v] -= b; v = par[v]    # main graph modified, no reverse arc
+        # main graph modified, no reverse arc
+        while v != s:
+            capacity[par[v]][v] -= b
+            v = par[v]
         flow += b
 
 g = {'s': {'a': 1, 'c': 1}, 'a': {'b': 1, 'd': 1}, 'b': {'t': 1}, 'c': {'b': 1}, 'd': {'t': 1}, 't': {}}
-print(greedy_flow(g, 's', 't'))    # prints 1, but the maximum flow is 2</code></pre>
+print(greedy_flow(g, 's', 't'))
+# prints 1, but the maximum flow is 2</code></pre>
 <p><b>Lỗi 2: không sao chép đồ thị.</b> Thay đúng một dòng của <code>max_flow</code> ở Đoạn mã 8-1 (<code>res = capacity</code> thay cho dòng sao chép) vẫn cho giá trị luồng đúng, nhưng làm hỏng dữ liệu vào, nên bước sau đó không còn tính được lát cắt:</p>
 <pre><code class="not_desired_behavior">def max_flow_inplace(capacity, s, t):
-    res = capacity                  # no copy: the input graph is overwritten
-    ...                             # the rest is identical to max_flow in Listing 8-1
+    # no copy: the input graph is overwritten
+    res = capacity
+    ...
+    # the rest is identical to max_flow in Listing 8-1
 
 cap = {'s': {'a': 10, 'b': 10}, 'a': {'b': 2, 't': 8}, 'b': {'t': 10}, 't': {}}
-flow, res = max_flow_inplace(cap, 's', 't')      # flow == 18, which is correct
-print(cap['s'])                                  # {'a': 2, 'b': 0}: the original capacities are gone
+# flow == 18, which is correct
+flow, res = max_flow_inplace(cap, 's', 't')
+print(cap['s'])
+# {'a': 2, 'b': 0}: the original capacities are gone
 S, cut = min_cut(cap, res, 's')
-print(sum(cap[u][v] for u, v in cut))            # prints 0, but the cut capacity must be 18</code></pre>
+print(sum(cap[u][v] for u, v in cut))
+# prints 0, but the cut capacity must be 18</code></pre>
 
 <div class="note"><h4 class="note-title">Lỗi thường gặp</h4>
 <ul>

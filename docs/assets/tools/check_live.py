@@ -19,6 +19,16 @@ import tracer  # noqa: E402
 JS = HERE.parent / 'js'
 
 
+# Inputs on which a demo returns before its last marked line: the page must still show steps.
+FAILING_INPUT = {
+    'is_cycle_graph': "adj = {'A': ['B'], 'B': ['A']}\nis_cycle_graph(adj)",
+    'is_complete': "adj = {'A': ['B'], 'B': ['A'], 'C': []}\nis_complete(adj)",
+    'is_complete_bipartite': "adj = {'A': ['B', 'C'], 'B': ['A', 'C'], 'C': ['A', 'B']}\nis_complete_bipartite(adj)",
+    'hamilton_cycle': "graph = {'A': ['B'], 'B': ['A', 'C'], 'C': ['B']}\nstart = 'A'\nhamilton_cycle(graph, start)",
+    'euler_path': "graph = {'A': ['B', 'C', 'D'], 'B': ['A'], 'C': ['A'], 'D': ['A']}\neuler_path(graph)",
+}
+
+
 def listing_text(t, code):
     return t['snip'] if 'snip' in t else '\n'.join(code[k] for k in t['listing'])
 
@@ -50,6 +60,13 @@ def main():
         e = json.loads(tracer.run_live(json.dumps(edited)))
         if e['error'] or not e['steps']:
             problems.append('edited run failed: %r' % (e['error'],))
+        # a new input that makes the function stop early must still give at least one step, and a verdict
+        if tid in FAILING_INPUT:
+            f = json.loads(tracer.run_live(json.dumps(dict(base, src=FAILING_INPUT[tid], same_input=False))))
+            if f['error'] or not f['steps']:
+                problems.append('failing input gives no steps: %r' % (f['error'],))
+            elif '_ret' in t['watch'] and '_ret' not in f['steps'][-1]['vars']:
+                problems.append('failing input: the last step has no result')
         b1 = json.loads(tracer.run_live(json.dumps(dict(base, src='this is not python (', same_input=False))))
         b2 = json.loads(tracer.run_live(json.dumps(dict(base, code='def broken(:\n  pass', mark_lines=None))))
         if not b1['error'] or not b2['error']:

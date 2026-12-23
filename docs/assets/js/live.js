@@ -5,7 +5,7 @@
   'use strict';
   var ASSET = (document.currentScript && document.currentScript.src || '').replace(/js\/live\.js.*$/, '');
   var TIMEOUT = 8000;             // ms of running time before the worker is killed (an infinite loop must not freeze the page)
-  var MAX_STEPS = 400;
+  var MAX_STEPS = 800;
 
   function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
   function H(tag, cls, html, parent) {

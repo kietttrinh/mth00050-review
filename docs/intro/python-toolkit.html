@@ -77,10 +77,14 @@
 <p>Hai đoạn mã dưới đây cho thấy mảng hỏng ngay khi đỉnh không phải $0,\dots,n-1$. Cả hai đã được chạy để xác nhận lỗi.</p>
 <pre><code class="panics">graph = {'s': ['a', 'b'], 'a': ['t'], 'b': ['t'], 't': []}
 dist = [INF] * len(graph)
-dist['s'] = 0                  # TypeError: a list needs an int index</code></pre>
-<pre><code class="panics">graph = {1: [2, 3], 2: [4], 3: [4], 4: []}  # vertices from 1
+dist['s'] = 0
+# TypeError: a list needs an int index</code></pre>
+<pre><code class="panics"># vertices from 1
+graph = {1: [2, 3], 2: [4], 3: [4], 4: []}
 adj = [[] for _ in range(len(graph))]
-for u in graph: adj[u] = graph[u]               # IndexError at u = 4</code></pre>
+# IndexError at u = 4
+for u in graph:
+    adj[u] = graph[u]</code></pre>
 <span class="caption" id="table-0-8"><a class="caption-label" href="#table-0-8">Bảng 0-8</a>: Chuyển mẫu viết bằng mảng sang dict</span>
 <div class="table-wrapper"><table>
 <thead><tr><th>Cần lưu</th><th>Viết bằng mảng</th><th>Viết bằng dict</th></tr></thead>
@@ -99,17 +103,24 @@ for u in graph: adj[u] = graph[u]               # IndexError at u = 4</code></pr
 <figure class="listing" id="listing-0-2"><pre><code data-code="relabel"></code></pre><figcaption><span class="caption"><a class="caption-label" href="#listing-0-2">Đoạn mã 0-2</a>: Đánh số tạm các đỉnh và dịch kết quả về đỉnh gốc</span></figcaption></figure>
 <figure class="fig trace demo" data-trace="compact,restore"><figcaption><span class="caption">Chạy thử từng hàm của Đoạn mã 0-2: mỗi thẻ là một lời gọi thật với đầu vào nhỏ.</span></figcaption></figure>
 <p>Ví dụ: chạy BFS bằng mảng trên đồ thị có đỉnh chuỗi rồi dịch về đỉnh gốc cho đúng kết quả của bản dict (<code>None</code> cho đỉnh cô lập <code>'z'</code>).</p>
-<pre><code>def bfs_on_arrays(adj, s, n):                   # a BFS written for vertices 0..n-1
-    dist = [None] * n; dist[s] = 0; q = deque([s])
+<pre><code>def bfs_on_arrays(adj, s, n):
+    # a BFS written for vertices 0..n-1
+    dist = [None] * n
+    dist[s] = 0
+    q = deque([s])
     while q:
         u = q.popleft()
         for v in adj[u]:
-            if dist[v] is None: dist[v] = dist[u] + 1; q.append(v)
+            if dist[v] is None:
+                dist[v] = dist[u] + 1
+                q.append(v)
     return dist
 
 g = {'s': ['a', 'b'], 'a': ['t'], 'b': ['t'], 't': [], 'z': []}
-names, idx, adj = compact(g)                    # names == ['a', 'b', 's', 't', 'z']
-print(restore(names, bfs_on_arrays(adj, idx['s'], len(names))))   # {'a': 1, 'b': 1, 's': 0, 't': 2, 'z': None}</code></pre>
+# names == ['a', 'b', 's', 't', 'z']
+names, idx, adj = compact(g)
+print(restore(names, bfs_on_arrays(adj, idx['s'], len(names))))
+# {'a': 1, 'b': 1, 's': 0, 't': 2, 'z': None}</code></pre>
 <div class="note"><h4 class="note-title">Kiểm tra nhanh khi viết mã</h4>
 <ul>
 <li>Không có <code>range(n)</code> chạy trên đỉnh; mảng phụ được khởi tạo theo đỉnh, không theo số đỉnh.</li>
@@ -130,12 +141,14 @@ print(restore(names, bfs_on_arrays(adj, idx['s'], len(names))))   # {'a': 1, 'b'
 <h2>Ví dụ về lỗi thường gặp</h2>
 <p>Các khối mã dưới đây cố ý sai; quả ớt cho biết mã sai theo cách nào (xem bảng ký hiệu ở Lời nói đầu). Nếu chưa khai báo hằng <code>INF</code> thì hàm không chạy được:</p>
 <pre><code class="does_not_compile">def dijkstra(graph, s):
-    dist = {v: INF for v in graph}    # NameError: name 'INF' is not defined
+    dist = {v: INF for v in graph}
+    # NameError: name 'INF' is not defined
     ...</code></pre>
 <p>Khi đẩy <code>(khoảng cách, đỉnh)</code> vào heap, hai khoảng cách bằng nhau khiến Python so sánh tiếp hai đỉnh. Nếu các đỉnh có kiểu khác nhau, phép so sánh ném ngoại lệ:</p>
 <pre><code class="panics">pq = []
 heapq.heappush(pq, (1, 'A'))
-heapq.heappush(pq, (1, 2))    # TypeError: '&lt;' not supported between instances of 'int' and 'str'</code></pre>
+heapq.heappush(pq, (1, 2))
+# TypeError: '&lt;' not supported between instances of 'int' and 'str'</code></pre>
 <p>Bộ đếm phá hòa trong Đoạn mã 3-1 (bản ghi có dạng <code>(khoảng_cách, bộ_đếm, đỉnh)</code>) ngăn tình huống này, vì bộ đếm không bao giờ bằng nhau giữa hai bản ghi.</p>
 
 </main>

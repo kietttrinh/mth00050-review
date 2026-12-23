@@ -49,13 +49,19 @@ $$d_k(i,j)=\min\Bigl(d_{k-1}(i,j),\ d_{k-1}(i,k)+d_{k-1}(k,j)\Bigr).$$
 <p>Xét đồ thị có đường đi ngắn nhất $A \to D \to C \to B$ với độ dài $1+3+5=9$. Khi $k$ là vòng trong cùng, cặp $(A,B)$ được xử lý trước khi $d(D,B)$ được tính, nên kết quả vẫn là $\infty$:</p>
 <pre><code class="not_desired_behavior">V = ['A', 'B', 'C', 'D']
 d = {u: {v: INF for v in V} for u in V}
-for u in V: d[u][u] = 0
-d['A']['D'] = 1; d['D']['C'] = 3; d['C']['B'] = 5
+for u in V:
+    d[u][u] = 0
+d['A']['D'] = 1
+d['D']['C'] = 3
+d['C']['B'] = 5
 for i in V:
     for j in V:
-        for k in V:                    # wrong: k must be the outermost loop
-            if d[i][k] + d[k][j] &lt; d[i][j]: d[i][j] = d[i][k] + d[k][j]
-print(d['A']['B'])                     # inf, but the correct value is 9</code></pre>
+        # wrong: k must be the outermost loop
+        for k in V:
+            if d[i][k] + d[k][j] &lt; d[i][j]:
+                d[i][j] = d[i][k] + d[k][j]
+print(d['A']['B'])
+# inf, but the correct value is 9</code></pre>
 
 
 <h2>Cài đặt</h2>

@@ -64,8 +64,10 @@
 <h2>Cài đặt</h2>
 <p>Dùng hàm <code>max_flow(capacity, s, t)</code> ở <a href="ford-fulkerson.html">Đoạn mã 8-1</a> với tham số mặc định <code>bfs=True</code>.</p>
 <pre><code>cap = {'s': {'a': 10, 'b': 10}, 'a': {'b': 2, 't': 8}, 'b': {'t': 10}, 't': {}}
-flow, res = max_flow(cap, 's', 't')        # flow == 18
-S, cut = min_cut(cap, res, 's')            # the total capacity of the arcs in the cut is also 18</code></pre>
+# flow == 18
+flow, res = max_flow(cap, 's', 't')
+# the total capacity of the arcs in the cut is also 18
+S, cut = min_cut(cap, res, 's')</code></pre>
 <div class="note"><h4 class="note-title">Lỗi thường gặp</h4>
 <ul>
 <li>Dùng <code>list.pop(0)</code> làm hàng đợi: tốn $O(n)$ mỗi lần; phải dùng <code>collections.deque</code>.</li>

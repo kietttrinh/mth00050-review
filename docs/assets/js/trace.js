@@ -751,6 +751,9 @@
     T.code.split('\n').forEach(function (src, off) {
       var ln = H('span', 'tl', (window.hljs ? window.hljs.highlight('python', src, true).value : esc(src)) || ' ', code);
       self.lines.push(ln);
+      // a long line wraps under its own text, not back to column 0 (a comment continues after its '# ')
+      var lead = src.length - src.replace(/^ +/, '').length;
+      ln.style.setProperty('--hang', lead + (/^\s*#/.test(src) ? 2 : 4));
       var mk = markOf[off + 1];
       if (mk) {
         var b = H('span', 'step-marker', 'L' + (T.dyn ? off + 1 : mk.mark + 1), ln);

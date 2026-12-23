@@ -84,8 +84,10 @@
 </ul></div>
 <p>Hàm lõi <code>_hierholzer</code> xoá cạnh khỏi <code>adj</code> trong khi chạy. Nếu truyền thẳng đồ thị gốc thay cho bản sao, dữ liệu vào bị phá hủy:</p>
 <pre><code class="not_desired_behavior">g = {'A': ['B', 'C'], 'B': ['A', 'C'], 'C': ['A', 'B']}
-print(_hierholzer(g, 'A'))    # ['A', 'C', 'B', 'A']
-print(g)                      # {'A': [], 'B': [], 'C': []}: every edge has been deleted</code></pre>
+print(_hierholzer(g, 'A'))
+# ['A', 'C', 'B', 'A']
+print(g)
+# {'A': [], 'B': [], 'C': []}: every edge has been deleted</code></pre>
 <p>Vì vậy <code>euler_circuit</code> dựng <code>adj</code> là bản sao của đồ thị trước khi gọi hàm lõi.</p>
 
 

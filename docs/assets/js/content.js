@@ -7,127 +7,185 @@ from itertools import count, permutations, combinations
 INF = float('inf')
 sys.setrecursionlimit(10**6)
 
-# ---- 1. A node is a dict KEY, not an array index ------------------------------
-g_int = {1: [2, 3], 2: [4], 3: [4], 4: []}                   # node is a number (may start at 1)
-g_str = {'s': ['a', 'b'], 'a': ['t'], 'b': ['t'], 't': []}   # node is a string
-g_xy  = {(0, 0): [(0, 1)], (0, 1): [(0, 0)]}                 # node is a coordinate (tuple)
-# A node must be hashable: int, str, tuple, frozenset. A list is NOT (convert it to a tuple).
-# Input shapes that appear in practice problems:
-#   unweighted     : graph[u] = [v, ...]            (every vertex is a key, even one with no outgoing edge)
-#   weighted       : graph[u] = [(v, w), ...]
-#   edge list      : vertices = [...], edges = [(u, v, w), ...]
-#   network        : capacity[u][v] = capacity      (nested dict)
+# 1. A node is a dict KEY, not an array index.
+# The node can be a number, a string or a tuple.
+g_int = {1: [2, 3], 2: [4], 3: [4], 4: []}
+g_str = {'s': ['a', 'b'], 'a': ['t'], 'b': ['t'], 't': []}
+g_xy = {(0, 0): [(0, 1)], (0, 1): [(0, 0)]}
 
-# ---- 2. Normalise the input: never mutate it, make every vertex a key -------
+# A node must be hashable (int, str, tuple, frozenset), never a list.
+# Input shapes that appear in practice problems:
+#   unweighted: graph[u] = [v, ...]
+#   weighted:   graph[u] = [(v, w), ...]
+#   edge list:  vertices = [...], edges = [(u, v, w), ...]
+#   network:    capacity[u][v] = capacity   (nested dict)
+# Every vertex is a key, even one with no outgoing edge.
+
+# 2. Normalise the input: never change it, make every vertex a key.
 def normalize(graph):
-    adj = {u: list(vs) for u, vs in graph.items()}            # copy every inner list
+    adj = {u: list(vs) for u, vs in graph.items()}
     for u, vs in graph.items():
         for v in vs:
-            adj.setdefault(v, [])                             # vertex that appears only on the right-hand side
+            # v may appear only on the right-hand side
+            adj.setdefault(v, [])
     return adj
 
-def sort_key(x):                                              # sortable even when int and str are mixed
+def sort_key(x):
+    # makes int and str values comparable
     return (type(x).__name__, x)
 
-def vertices_of(edges, extra=()):                             # collect the vertices from an edge list
+def vertices_of(edges, extra=()):
+    # collect the vertices of an edge list
     vs = {x for u, v, *_ in edges for x in (u, v)} | set(extra)
     return sorted(vs, key=sort_key)
 
-# ---- 3. Habits for nodes that are not numbers -----------------------------
-dist = {v: INF for v in g_str}            # initialise per node, NOT per range(n)
-par  = dict.fromkeys(g_str)               # {v: None}; the parent of the root is None
-if dist['s'] is None: pass                # compare with None using "is"; do NOT write "if not dist[v]" because 0 is falsy too
+# 3. Habits for nodes that are not numbers.
+# Initialise per node, not per range(n).
+dist = {v: INF for v in g_str}
+# The parent of the root is None.
+par = dict.fromkeys(g_str)
+# Compare with None using "is": 0 is falsy too.
+if dist['s'] is None:
+    pass
 
-pq, tie = [], count()                     # tie-breaking counter: (d, tie, u) never compares two nodes
-heapq.heappush(pq, (5, next(tie), 'A')); d, _, u = heapq.heappop(pq)
-q = deque(['s']); u = q.popleft()         # O(1) queue; list.pop(0) costs O(n)
+# A counter breaks ties, so two nodes are never compared.
+pq, tie = [], count()
+heapq.heappush(pq, (5, next(tie), 'A'))
+d, _, u = heapq.heappop(pq)
+# deque is an O(1) queue; list.pop(0) costs O(n).
+q = deque(['s'])
+u = q.popleft()
 
-names = list(g_str)                       # need a matrix or a bitmask? number the nodes temporarily: node -> 0..n-1
-idx   = {v: i for i, v in enumerate(names)}   # names[i] maps an index back to its node
-# mask >> i & 1 : is bit i set?;   mask | (1 << i) : set bit i
+# Need a matrix or a bitmask? Number the nodes temporarily.
+names = list(g_str)
+idx = {v: i for i, v in enumerate(names)}
+# names[i] maps an index back to its node.
+# mask >> i & 1 tests bit i; mask | (1 << i) sets bit i.
 
-# ---- 4. Fast input (for practice on online judges) ---------------------------
-# data = sys.stdin.read().split()        # uncomment when run as a script; a notebook has no stdin
+# 4. Fast input (for online judges).
+# data = sys.stdin.read().split()
 # n, m = int(data[0]), int(data[1])`,
 
-repr: String.raw`def edges_to_adj(vertices, edges, directed=False):         # edges = [(u, v), ...]
+repr: String.raw`def edges_to_adj(vertices, edges, directed=False):
+    # edges = [(u, v), ...]
     adj = {v: [] for v in vertices}
     for u, v in edges:
         adj[u].append(v)
         if not directed:
-            adj[v].append(u)                                # self-loop u == v: u occurs twice -> degree +2
+            # self-loop u == v: u occurs twice -> degree +2
+            adj[v].append(u)
     return adj
 
-def adj_to_edges(adj, directed=False):                     # simple graph
+def adj_to_edges(adj, directed=False):
+    # simple graph
     seen, edges = set(), []
     for u in adj:
         for v in adj[u]:
-            key = (u, v) if directed else frozenset((u, v))   # frozenset: (u, v) and (v, u) are the same edge
+            # frozenset: (u, v) and (v, u) are the same edge
+            key = (u, v) if directed else frozenset((u, v))
             if key not in seen:
-                seen.add(key); edges.append((u, v))
+                seen.add(key)
+                edges.append((u, v))
     return edges
 
-def to_matrix(adj):                                        # returns (names, M); M[i][j] corresponds to names[i], names[j]
-    names = list(adj); idx = {v: i for i, v in enumerate(names)}
+def to_matrix(adj):
+    # returns (names, M); M[i][j] corresponds to names[i], names[j]
+    names = list(adj)
+    idx = {v: i for i, v in enumerate(names)}
     M = [[0] * len(names) for _ in names]
     for u in adj:
         for v in adj[u]:
-            M[idx[u]][idx[v]] += 1                          # += so that parallel edges are counted
+            # += so that parallel edges are counted
+            M[idx[u]][idx[v]] += 1
     return names, M
 
 def from_matrix(names, M):
-    return {names[i]: [names[j] for j in range(len(names)) for _ in range(M[i][j])]
-            for i in range(len(names))}
+    adj = {}
+    for i in range(len(names)):
+        adj[names[i]] = []
+        for j in range(len(names)):
+            # M[i][j] counts parallel edges
+            for _ in range(M[i][j]):
+                adj[names[i]].append(names[j])
+    return adj
 
 def degrees(adj, directed=False):
     if not directed:
-        return {v: len(adj[v]) for v in adj}                 # a self-loop was already counted twice above
-    out = {v: len(adj[v]) for v in adj}; inn = dict.fromkeys(adj, 0)
+        # a self-loop was already counted twice above
+        return {v: len(adj[v]) for v in adj}
+    out = {v: len(adj[v]) for v in adj}
+    inn = dict.fromkeys(adj, 0)
     for u in adj:
-        for v in adj[u]: inn[v] += 1
-    return {v: (inn[v], out[v]) for v in adj}                # (in-degree, out-degree)
+        for v in adj[u]:
+            inn[v] += 1
+    # (in-degree, out-degree)
+    return {v: (inn[v], out[v]) for v in adj}
 
-def handshake_ok(adj):                                     # sum of degrees = 2m (undirected)
+def handshake_ok(adj):
+    # sum of degrees = 2m (undirected)
     return sum(len(vs) for vs in adj.values()) % 2 == 0
 
 def mat_mul(A, B):
     n = len(A)
-    return [[sum(A[i][k] * B[k][j] for k in range(n)) for j in range(n)] for i in range(n)]
+    C = [[0] * n for _ in range(n)]
+    for i in range(n):
+        for j in range(n):
+            for k in range(n):
+                C[i][j] += A[i][k] * B[k][j]
+    return C
 
-def count_walks(A, k):                                     # A^k[i][j] = number of walks of length k from i to j
+def count_walks(A, k):
+    # A^k[i][j] = number of walks of length k from i to j
     n = len(A)
     R = [[int(i == j) for j in range(n)] for i in range(n)]
-    while k:                                                # fast exponentiation: O(n^3 log k)
-        if k & 1: R = mat_mul(R, A)
-        A = mat_mul(A, A); k >>= 1
+    # fast exponentiation: O(n^3 log k)
+    while k:
+        if k & 1:
+            R = mat_mul(R, A)
+        A = mat_mul(A, A)
+        k >>= 1
     return R
 
 def is_bipartite(adj):
     color = {}
     for s in adj:
         if s in color: continue
-        color[s] = 0; q = deque([s])
+        color[s] = 0
+        q = deque([s])
         while q:
             u = q.popleft()
             for v in adj[u]:
-                if v not in color: color[v] = color[u] ^ 1; q.append(v)
-                elif color[v] == color[u]: return False
+                if v not in color:
+                    color[v] = 1 - color[u]
+                    q.append(v)
+                elif color[v] == color[u]:
+                    return False
     return True`,
 
 bfs: String.raw`def bfs(graph, s):
-    dist = dict.fromkeys(graph); par = dict.fromkeys(graph)    # None = not visited / no parent
-    dist[s] = 0; q = deque([s])
+    # None means: not visited yet / no parent
+    dist = dict.fromkeys(graph)
+    par = dict.fromkeys(graph)
+    dist[s] = 0
+    q = deque([s])
     while q:
         u = q.popleft()
         for v in graph[u]:
-            if dist[v] is None:                                 # mark as soon as the vertex is enqueued
-                dist[v] = dist[u] + 1; par[v] = u; q.append(v)
+            # mark v as soon as it is put in the queue
+            if dist[v] is None:
+                dist[v] = dist[u] + 1
+                par[v] = u
+                q.append(v)
     return dist, par
 
-def get_path(par, s, t):                                       # read the path from the parent dict
-    if t != s and par[t] is None: return None                  # unreachable
+def get_path(par, s, t):
+    # follow the parents from t back to s
+    if t != s and par[t] is None:
+        # t was never reached
+        return None
     p = [t]
-    while p[-1] != s: p.append(par[p[-1]])
+    while p[-1] != s:
+        p.append(par[p[-1]])
     return p[::-1]
 
 def dfs_iter(graph, s):
@@ -135,604 +193,988 @@ def dfs_iter(graph, s):
     while st:
         u = st.pop()
         if u in seen: continue
-        seen.add(u); order.append(u)
-        for v in reversed(graph[u]):                            # reversed: visiting order matches the recursive version
-            if v not in seen: st.append(v)
+        seen.add(u)
+        order.append(u)
+        # reversed: same visiting order as the recursive version
+        for v in reversed(graph[u]):
+            if v not in seen:
+                st.append(v)
     return order
 
 def dfs_rec(graph, u, seen, order):
-    seen.add(u); order.append(u)
+    seen.add(u)
+    order.append(u)
     for v in graph[u]:
-        if v not in seen: dfs_rec(graph, v, seen, order)
+        if v not in seen:
+            dfs_rec(graph, v, seen, order)
 
-def components(graph):                                         # undirected graph: list of components
+def components(graph):
+    # undirected graph: returns a list of components
     seen, comps = set(), []
     for s in graph:
         if s in seen: continue
-        comp, st = [], [s]; seen.add(s)
+        comp = []
+        st = [s]
+        seen.add(s)
         while st:
-            u = st.pop(); comp.append(u)
+            u = st.pop()
+            comp.append(u)
             for v in graph[u]:
-                if v not in seen: seen.add(v); st.append(v)
+                if v not in seen:
+                    seen.add(v)
+                    st.append(v)
         comps.append(comp)
     return comps
 
-def bfs_grid(g, start):                                        # 2D grid: a node is (row, column)
-    R, C = len(g), len(g[0]); dist = {start: 0}; q = deque([start])
+def bfs_grid(g, start):
+    # grid: a node is (row, column); '#' is a wall
+    R, C = len(g), len(g[0])
+    dist = {start: 0}
+    q = deque([start])
     while q:
         r, c = q.popleft()
         for dr, dc in ((1, 0), (-1, 0), (0, 1), (0, -1)):
-            nxt = (r + dr, c + dc)
-            if 0 <= nxt[0] < R and 0 <= nxt[1] < C and g[nxt[0]][nxt[1]] != '#' and nxt not in dist:
-                dist[nxt] = dist[(r, c)] + 1; q.append(nxt)
+            nr, nc = r + dr, c + dc
+            nxt = (nr, nc)
+            if not (0 <= nr < R and 0 <= nc < C): continue
+            if g[nr][nc] == '#' or nxt in dist: continue
+            dist[nxt] = dist[(r, c)] + 1
+            q.append(nxt)
     return dist`,
 
-euler: String.raw`def odd_vertices(graph):                                   # undirected graph
+euler: String.raw`def odd_vertices(graph):
+    # 0 odd vertices: an Euler circuit may exist.
+    # 2 odd vertices: an Euler path may exist. Otherwise neither.
+    # "May": all edges must also lie in ONE connected component.
     return [v for v in graph if len(graph[v]) % 2]
-    # 0 odd vertices -> an Euler circuit may exist; 2 odd vertices -> an Euler path may exist; otherwise neither
-    # "may": every edge must also lie in ONE connected component
 
-def _hierholzer(adj, start):                               # core: edges are deleted from adj as it runs; degrees are NOT checked
+def _hierholzer(adj, start):
+    # Edges are deleted from adj as it runs.
+    # Degrees are not checked here.
     stack, path = [start], []
     while stack:
         u = stack[-1]
         if adj[u]:
-            v = adj[u].pop()                                # take an unused edge
-            adj[v].remove(u)                                # delete the reverse direction (undirected)
+            # take an unused edge and delete it in both directions
+            v = adj[u].pop()
+            adj[v].remove(u)
             stack.append(v)
         else:
-            path.append(stack.pop())                        # no edges left: append to the result
+            # no edges left at u: move it to the result
+            path.append(stack.pop())
     return path[::-1]
 
-def euler_circuit(graph, start):                           # undirected, simple; returns [start, ..., start] or None
-    adj = {u: list(vs) for u, vs in graph.items()}          # copy: the algorithm DELETES edges
+def euler_circuit(graph, start):
+    # undirected, simple; returns [start, ..., start] or None
+    # copy the graph: the algorithm deletes edges
+    adj = {u: list(vs) for u, vs in graph.items()}
     m = sum(len(vs) for vs in adj.values()) // 2
     if m == 0: return [start]
-    if odd_vertices(adj): return None                       # an odd-degree vertex exists
+    if odd_vertices(adj): return None
     path = _hierholzer(adj, start)
-    return path if len(path) == m + 1 else None             # missing vertices: edges remain in another component
+    # fewer edges used: some edges are in another component
+    if len(path) != m + 1:
+        return None
+    return path
 
-def euler_path(graph):                                     # Euler path (no need to return)
+def euler_path(graph):
+    # an Euler path does not have to return to the start
     adj = {u: list(vs) for u, vs in graph.items()}
     m = sum(len(vs) for vs in adj.values()) // 2
     odd = odd_vertices(adj)
-    if len(odd) not in (0, 2): return None
-    start = odd[0] if odd else next((u for u in adj if adj[u]), next(iter(adj)))
+    if len(odd) not in (0, 2):
+        return None
+    if odd:
+        start = odd[0]
+    else:
+        # no odd vertex: start at any vertex that has an edge
+        start = next((u for u in adj if adj[u]), next(iter(adj)))
     path = _hierholzer(adj, start)
-    return path if len(path) == m + 1 else None
+    if len(path) != m + 1:
+        return None
+    return path
 
-def euler_circuit_directed(graph, start):                  # directed: in-degree = out-degree at every vertex
+def euler_circuit_directed(graph, start):
+    # directed: in-degree = out-degree at every vertex
     adj = {u: list(vs) for u, vs in graph.items()}
     indeg = dict.fromkeys(adj, 0)
     for u in adj:
-        for v in adj[u]: indeg[v] += 1
+        for v in adj[u]:
+            indeg[v] += 1
+    # every vertex needs out-degree = in-degree
     if any(len(adj[v]) != indeg[v] for v in adj): return None
     m = sum(len(vs) for vs in adj.values())
     stack, path = [start], []
     while stack:
         u = stack[-1]
-        if adj[u]: stack.append(adj[u].pop())               # directed: no reverse edge to delete
-        else: path.append(stack.pop())
+        if adj[u]:
+            # directed: there is no reverse edge to delete
+            stack.append(adj[u].pop())
+        else:
+            path.append(stack.pop())
     path.reverse()
-    return path if len(path) == m + 1 else None
-`,
+    if len(path) != m + 1:
+        return None
+    return path`,
 
-ham: String.raw`def tsp_brute(V, w):                                       # w[u][v] = cost; O((n-1)!)
-    s, rest = V[0], V[1:]; best = (INF, None)
-    for p in permutations(rest):                            # fix the start so rotations are not counted
+ham: String.raw`def tsp_brute(V, w):
+    # w[u][v] = cost; tries (n-1)! orders
+    s, rest = V[0], V[1:]
+    best = (INF, None)
+    # the start is fixed, so rotations are not counted twice
+    for p in permutations(rest):
         route = (s,) + p + (s,)
         c = sum(w[a].get(b, INF) for a, b in zip(route, route[1:]))
-        if c < best[0]: best = (c, route)
+        if c < best[0]:
+            best = (c, route)
     return best
 
-def held_karp(V, w):                                       # O(2^n * n^2); any node type thanks to temporary numbering
-    n = len(V); full = 1 << n
+def held_karp(V, w):
+    # dp[mask][u] = cheapest way to visit the cities in mask and
+    # end at u. Runs in O(2^n * n^2).
+    n = len(V)
+    full = 1 << n
     if n == 1: return 0, (V[0], V[0])
-    dp = [[INF] * n for _ in range(full)]; prev = [[-1] * n for _ in range(full)]
-    dp[1][0] = 0                                            # only V[0] visited, standing at V[0]
-    for mask in range(1, full, 2):                          # consider only masks containing bit 0
+    dp = [[INF] * n for _ in range(full)]
+    prev = [[-1] * n for _ in range(full)]
+    # start: only V[0] is visited and we stand at V[0]
+    dp[1][0] = 0
+    # only masks that contain bit 0 (the start city)
+    for mask in range(1, full, 2):
         for u in range(n):
-            if not mask >> u & 1 or dp[mask][u] == INF: continue
+            if not (mask >> u) & 1: continue
+            if dp[mask][u] == INF: continue
             for v in range(n):
-                if mask >> v & 1: continue
-                nm = mask | 1 << v
+                if (mask >> v) & 1: continue
+                nm = mask | (1 << v)
                 c = dp[mask][u] + w[V[u]].get(V[v], INF)
-                if c < dp[nm][v]: dp[nm][v] = c; prev[nm][v] = u
+                if c < dp[nm][v]:
+                    dp[nm][v] = c
+                    prev[nm][v] = u
     best, last = INF, -1
     for u in range(1, n):
         c = dp[full - 1][u] + w[V[u]].get(V[0], INF)
-        if c < best: best, last = c, u
+        if c < best:
+            best, last = c, u
     if last == -1: return INF, None
-    seq, mask, u = [], full - 1, last                       # trace back
+    # trace back through prev
+    seq, mask, u = [], full - 1, last
     while u != 0:
-        seq.append(V[u]); pu = prev[mask][u]; mask ^= 1 << u; u = pu
+        seq.append(V[u])
+        pu = prev[mask][u]
+        mask ^= 1 << u
+        u = pu
     return best, (V[0],) + tuple(reversed(seq)) + (V[0],)
 
-def hamilton_cycle(graph, start):                          # undirected, simple; returns [start, ..., start] or None
+def hamilton_cycle(graph, start):
+    # undirected, simple; returns [start, ..., start] or None
     n = len(graph)
-    if n < 3: return None                                   # a simple cycle needs >= 3 vertices
+    # a simple cycle needs at least 3 vertices
+    if n < 3: return None
     path, used = [start], {start}
     def go(u):
-        if len(path) == n: return start in graph[u]         # all vertices used: must close back to start
-        for v in graph[u]:                                  # (for lexicographic order: iterate over sorted(graph[u]))
+        # all vertices used: the last one must connect back to start
+        if len(path) == n:
+            return start in graph[u]
+        # use sorted(graph[u]) here for lexicographic order
+        for v in graph[u]:
             if v not in used:
-                used.add(v); path.append(v)
+                used.add(v)
+                path.append(v)
                 if go(v): return True
-                path.pop(); used.remove(v)                  # quay lui
+                # backtrack: undo the choice
+                path.pop()
+                used.remove(v)
         return False
-    return path + [start] if go(start) else None
+    if go(start):
+        return path + [start]
+    return None
 
-def ore_condition(graph):                                  # a SUFFICIENT condition, not a necessary one
-    n = len(graph); nb = {v: set(vs) for v, vs in graph.items()}
-    return n >= 3 and all(len(nb[u]) + len(nb[v]) >= n
-                          for u, v in combinations(graph, 2) if v not in nb[u])`,
+def ore_condition(graph):
+    # Ore: deg(u) + deg(v) >= n for every non-adjacent pair u, v.
+    # This is a sufficient condition, not a necessary one.
+    n = len(graph)
+    nb = {v: set(vs) for v, vs in graph.items()}
+    if n < 3: return False
+    for u, v in combinations(graph, 2):
+        if v not in nb[u] and len(nb[u]) + len(nb[v]) < n:
+            return False
+    return True`,
 
-dijkstra: String.raw`def dijkstra(graph, s):                                    # graph[u] = [(v, w), ...], every w >= 0
-    dist = {v: INF for v in graph}; par = dict.fromkeys(graph)
-    dist[s] = 0; pq, tie = [(0, 0, s)], count(1)
+dijkstra: String.raw`def dijkstra(graph, s):
+    # graph[u] = [(v, w), ...], every w >= 0
+    dist = {v: INF for v in graph}
+    par = dict.fromkeys(graph)
+    dist[s] = 0
+    pq, tie = [(0, 0, s)], count(1)
     while pq:
         du, _, u = heapq.heappop(pq)
-        if du > dist[u]: continue                           # stale entry (lazy deletion)
+        # stale entry (lazy deletion)
+        if du > dist[u]: continue
         for v, w in graph[u]:
             if du + w < dist[v]:
-                dist[v] = du + w; par[v] = u
-                heapq.heappush(pq, (dist[v], next(tie), v))  # tie: tie-breaker, so two nodes are never compared
-    return dist, par                                        # path: get_path(par, s, t)
+                dist[v] = du + w
+                par[v] = u
+                # tie makes equal distances comparable
+                heapq.heappush(pq, (dist[v], next(tie), v))
+    # read a path with get_path(par, s, t)
+    return dist, par
 
-def dijkstra_table(graph, s):                              # O(n^2) version matching the lecture table, prints every step
-    dist = {v: INF for v in graph}; par = dict.fromkeys(graph)
-    fixed, dist[s] = [], 0
+def dijkstra_table(graph, s):
+    # O(n^2) version matching the lecture table, prints every step
+    dist = {v: INF for v in graph}
+    par = dict.fromkeys(graph)
+    fixed = []
+    dist[s] = 0
     while len(fixed) < len(graph):
-        u = min((v for v in graph if v not in fixed), key=lambda v: dist[v])
-        if dist[u] == INF: break                            # the rest is unreachable
+        # pick the unfixed vertex with the smallest label
+        candidates = [v for v in graph if v not in fixed]
+        u = min(candidates, key=lambda v: dist[v])
+        # the rest is unreachable
+        if dist[u] == INF: break
         fixed.append(u)
         for v, w in graph[u]:
             if v not in fixed and dist[u] + w < dist[v]:
-                dist[v] = dist[u] + w; par[v] = u
-        print(f'pick {u!r:>4} (d={dist[u]})   labels: ' + ', '.join(f'{v}:{d}' for v, d in dist.items()))
+                dist[v] = dist[u] + w
+                par[v] = u
+        labels = ', '.join(f'{v}:{d}' for v, d in dist.items())
+        print(f'pick {u!r:>4} (d={dist[u]})   labels: ' + labels)
     return dist, par
 
-def to_none(dist):                                         # turn INF into None as the statement requires
+def to_none(dist):
+    # turn INF into None as the statement requires
     return {v: None if d == INF else d for v, d in dist.items()}`,
 
-bf: String.raw`def bellman_ford(vertices, edges, s):                      # edges = [(u, v, w)], w may be negative
-    dist = {v: INF for v in vertices}; par = dict.fromkeys(vertices); dist[s] = 0
+bf: String.raw`def bellman_ford(vertices, edges, s):
+    # edges = [(u, v, w)], w may be negative
+    dist = {v: INF for v in vertices}
+    par = dict.fromkeys(vertices)
+    dist[s] = 0
     for _ in range(len(vertices) - 1):
         changed = False
         for u, v, w in edges:
-            if dist[u] != INF and dist[u] + w < dist[v]:    # check INF before adding
-                dist[v] = dist[u] + w; par[v] = u; changed = True
-        if not changed: break                               # early exit: much faster in practice
-    neg = any(dist[u] != INF and dist[u] + w < dist[v] for u, v, w in edges)
-    return dist, par, neg                                   # neg=True: a negative cycle is reachable from s`,
-
-fw: String.raw`def floyd_warshall(vertices, edges):                       # all pairs; w may be negative
-    V = list(vertices)
-    d = {u: {v: INF for v in V} for u in V}; nxt = {u: dict.fromkeys(V) for u in V}
-    for u in V: d[u][u] = 0
+            # check INF before adding
+            if dist[u] != INF and dist[u] + w < dist[v]:
+                dist[v] = dist[u] + w
+                par[v] = u
+                changed = True
+        # early exit: much faster in practice
+        if not changed: break
+    # one more pass: an edge that still improves means a negative cycle
+    neg = False
     for u, v, w in edges:
-        if w < d[u][v]: d[u][v] = w; nxt[u][v] = v           # parallel edges: keep the lightest one
-    for k in V:                                             # k MUST be the outermost loop
+        if dist[u] != INF and dist[u] + w < dist[v]:
+            neg = True
+    return dist, par, neg`,
+
+fw: String.raw`def floyd_warshall(vertices, edges):
+    # all pairs; w may be negative
+    V = list(vertices)
+    d = {u: {v: INF for v in V} for u in V}
+    nxt = {u: dict.fromkeys(V) for u in V}
+    for u in V:
+        d[u][u] = 0
+    for u, v, w in edges:
+        # parallel edges: keep the lightest one
+        if w < d[u][v]:
+            d[u][v] = w
+            nxt[u][v] = v
+    # k MUST be the outermost loop
+    for k in V:
         for i in V:
-            if d[i][k] == INF: continue                     # pruning
+            # i cannot reach k, so k cannot help
+            if d[i][k] == INF: continue
             for j in V:
                 if d[i][k] + d[k][j] < d[i][j]:
-                    d[i][j] = d[i][k] + d[k][j]; nxt[i][j] = nxt[i][k]
-    neg = any(d[v][v] < 0 for v in V)                       # d[v][v] < 0: v lies on a negative cycle
+                    d[i][j] = d[i][k] + d[k][j]
+                    nxt[i][j] = nxt[i][k]
+    # d[v][v] < 0 means v lies on a negative cycle
+    neg = any(d[v][v] < 0 for v in V)
     return d, nxt, neg
 
 def fw_path(nxt, u, v):
     if u != v and nxt[u][v] is None: return None
     p = [u]
-    while u != v: u = nxt[u][v]; p.append(u)
+    while u != v:
+        u = nxt[u][v]
+        p.append(u)
     return p`,
 
 bst: String.raw`class Node:
-    def __init__(self, key): self.key = key; self.left = self.right = None   # key: number, string, ... anything comparable
+    def __init__(self, key):
+        # key: any comparable value
+        self.key = key
+        self.left = None
+        self.right = None
 
 def insert(r, k):
     if r is None: return Node(k)
-    if k < r.key: r.left = insert(r.left, k)
-    elif k > r.key: r.right = insert(r.right, k)
+    if k < r.key:
+        r.left = insert(r.left, k)
+    elif k > r.key:
+        r.right = insert(r.right, k)
     return r
 
 def search(r, k):
-    while r is not None and r.key != k: r = r.left if k < r.key else r.right
+    while r is not None and r.key != k:
+        if k < r.key:
+            r = r.left
+        else:
+            r = r.right
     return r
 
 def delete(r, k):
     if r is None: return None
-    if k < r.key: r.left = delete(r.left, k)
-    elif k > r.key: r.right = delete(r.right, k)
+    if k < r.key:
+        r.left = delete(r.left, k)
+    elif k > r.key:
+        r.right = delete(r.right, k)
     else:
-        if r.left is None: return r.right                   # 0 or 1 child
+        # 0 or 1 child
+        if r.left is None: return r.right
         if r.right is None: return r.left
+        # two children: copy the smallest key of the right subtree here
         m = r.right
-        while m.left: m = m.left                            # 2 children: replace with the smallest node of the right subtree
-        r.key = m.key; r.right = delete(r.right, m.key)
+        while m.left:
+            m = m.left
+        r.key = m.key
+        # then delete that key from the right subtree
+        r.right = delete(r.right, m.key)
     return r
 
-def preorder(r):  return [r.key] + preorder(r.left) + preorder(r.right) if r else []
-def inorder(r):   return inorder(r.left) + [r.key] + inorder(r.right) if r else []
-def postorder(r): return postorder(r.left) + postorder(r.right) + [r.key] if r else []
+def preorder(r):
+    if r is None: return []
+    return [r.key] + preorder(r.left) + preorder(r.right)
 
-def inorder_iter(r):                                       # iterative version using a stack
+def inorder(r):
+    if r is None: return []
+    return inorder(r.left) + [r.key] + inorder(r.right)
+
+def postorder(r):
+    if r is None: return []
+    return postorder(r.left) + postorder(r.right) + [r.key]
+
+def inorder_iter(r):
+    # iterative version using a stack
     res, st = [], []
     while r or st:
-        while r: st.append(r); r = r.left
-        r = st.pop(); res.append(r.key); r = r.right
+        while r:
+            st.append(r)
+            r = r.left
+        r = st.pop()
+        res.append(r.key)
+        r = r.right
     return res
 
 def levelorder(r):
     res, q = [], deque([r] if r else [])
     while q:
-        x = q.popleft(); res.append(x.key)
-        if x.left: q.append(x.left)
-        if x.right: q.append(x.right)
+        x = q.popleft()
+        res.append(x.key)
+        if x.left:
+            q.append(x.left)
+        if x.right:
+            q.append(x.right)
     return res
 
-def height(r): return -1 if r is None else 1 + max(height(r.left), height(r.right))   # measured in edges
+def height(r):
+    # measured in edges, so an empty tree has height -1
+    if r is None:
+        return -1
+    return 1 + max(height(r.left), height(r.right))
 
-def is_bst(r, lo=None, hi=None):                           # check against a RANGE, not only against the two children
+def is_bst(r, lo=None, hi=None):
+    # compare with a RANGE (lo, hi), not only with the two children
     if r is None: return True
     if lo is not None and r.key <= lo: return False
     if hi is not None and r.key >= hi: return False
     return is_bst(r.left, lo, r.key) and is_bst(r.right, r.key, hi)
 
-def build_from_pre_in(pre, ino):                           # pre-order gives the root, in-order splits left/right
-    pos = {k: i for i, k in enumerate(ino)}; it = iter(pre)
+def build_from_pre_in(pre, ino):
+    # pre-order gives the root, in-order splits left/right
+    pos = {k: i for i, k in enumerate(ino)}
+    it = iter(pre)
     def go(l, r):
         if l > r: return None
-        k = next(it); node = Node(k); m = pos[k]
-        node.left = go(l, m - 1); node.right = go(m + 1, r)
+        k = next(it)
+        node = Node(k)
+        m = pos[k]
+        node.left = go(l, m - 1)
+        node.right = go(m + 1, r)
         return node
     return go(0, len(ino) - 1)`,
 
-heap: String.raw`class MaxHeap:                                             # 1-indexed array: children of i are 2i and 2i+1; the parent is i//2
-    def __init__(self): self.a = [None]
+heap: String.raw`class MaxHeap:
+    # 1-indexed array: children of i are 2i and 2i+1; the parent is i//2
+    def __init__(self):
+        self.a = [None]
     def push(self, x):
-        a = self.a; a.append(x); i = len(a) - 1
-        while i > 1 and a[i // 2] < a[i]:                   # sift up
-            a[i // 2], a[i] = a[i], a[i // 2]; i //= 2
+        a = self.a
+        a.append(x)
+        i = len(a) - 1
+        # sift up
+        while i > 1 and a[i // 2] < a[i]:
+            a[i // 2], a[i] = a[i], a[i // 2]
+            i //= 2
     def pop(self):
-        a = self.a; top = a[1]; last = a.pop()
+        a = self.a
+        top = a[1]
+        last = a.pop()
         if len(a) > 1:
-            a[1] = last; sift_down(a, 1, len(a) - 1)         # move the last element to the root, then sift down
+            # move the last element to the root, then sift down
+            a[1] = last
+            sift_down(a, 1, len(a) - 1)
         return top
 
-def sift_down(a, i, n):                                    # a is 1-indexed, n = number of elements
+def sift_down(a, i, n):
+    # a is 1-indexed, n = number of elements
     while True:
         l, r, big = 2 * i, 2 * i + 1, i
-        if l <= n and a[l] > a[big]: big = l
-        if r <= n and a[r] > a[big]: big = r
+        if l <= n and a[l] > a[big]:
+            big = l
+        if r <= n and a[r] > a[big]:
+            big = r
         if big == i: return
-        a[i], a[big] = a[big], a[i]; i = big
+        a[i], a[big] = a[big], a[i]
+        i = big
 
-def build_heap(items):                                     # O(n), not O(n log n)
-    a = [None] + list(items); n = len(a) - 1
-    for i in range(n // 2, 0, -1): sift_down(a, i, n)
+def build_heap(items):
+    # O(n), not O(n log n)
+    a = [None] + list(items)
+    n = len(a) - 1
+    for i in range(n // 2, 0, -1):
+        sift_down(a, i, n)
     return a[1:]
 
-# Library: heapq.heapify(a) builds a min-heap in O(n); negate the keys for a max-heap.
-# Elements that cannot be compared (nodes, dicts, ...): push (priority, next(tie), item) with tie = count().`,
+# Library: heapq.heapify(a) builds a min-heap in O(n).
+# For a max-heap, negate the keys.
+# Items that cannot be compared: push (priority, next(tie), item)
+# with tie = count().`,
 
-mst: String.raw`class DSU:                                                 # any hashable element
+mst: String.raw`class DSU:
+    # items can be any hashable value
     def __init__(self, items):
-        self.p = {x: x for x in items}; self.r = dict.fromkeys(items, 0)
+        self.p = {x: x for x in items}
+        self.r = dict.fromkeys(items, 0)
     def find(self, x):
         while self.p[x] != x:
-            self.p[x] = self.p[self.p[x]]; x = self.p[x]     # path compression
+            # path compression
+            self.p[x] = self.p[self.p[x]]
+            x = self.p[x]
         return x
     def union(self, a, b):
         a, b = self.find(a), self.find(b)
-        if a == b: return False                             # same component: adding the edge would create a cycle
-        if self.r[a] < self.r[b]: a, b = b, a
+        # same component: adding the edge would create a cycle
+        if a == b: return False
+        if self.r[a] < self.r[b]:
+            a, b = b, a
         self.p[b] = a
-        if self.r[a] == self.r[b]: self.r[a] += 1
+        if self.r[a] == self.r[b]:
+            self.r[a] += 1
         return True
 
-def kruskal(vertices, edges):                              # edges = [(u, v, w)]
-    dsu = DSU(vertices); tree, total = [], 0
-    for u, v, w in sorted(edges, key=lambda e: e[2]):        # sort by w; change the key for a different tie-break
+def kruskal(vertices, edges):
+    # edges = [(u, v, w)]
+    dsu = DSU(vertices)
+    tree, total = [], 0
+    # sort by w; change the key for a different tie-break
+    for u, v, w in sorted(edges, key=lambda e: e[2]):
         if dsu.union(u, v):
-            tree.append((u, v, w)); total += w
+            tree.append((u, v, w))
+            total += w
             if len(tree) == len(vertices) - 1: break
-    return total, tree                                      # len(tree) < n - 1: the graph is disconnected
+    # len(tree) < n - 1: the graph is disconnected
+    return total, tree
 
-def prim(graph, s):                                        # graph[u] = [(v, w), ...] (undirected: every edge is listed twice)
+def prim(graph, s):
+    # graph[u] = [(v, w), ...] (undirected: every edge is listed twice)
     seen, tree, total = set(), [], 0
     pq, tie = [(0, 0, s, None)], count(1)
     while pq and len(seen) < len(graph):
         w, _, u, p = heapq.heappop(pq)
         if u in seen: continue
-        seen.add(u); total += w
-        if p is not None: tree.append((p, u, w))
+        seen.add(u)
+        total += w
+        if p is not None:
+            tree.append((p, u, w))
         for v, wv in graph[u]:
-            if v not in seen: heapq.heappush(pq, (wv, next(tie), v, u))
+            if v not in seen:
+                heapq.heappush(pq, (wv, next(tie), v, u))
     return total, tree`,
 
-flow: String.raw`def max_flow(capacity, s, t, bfs=True):                    # capacity[u][v] = capacity; any node type
-    res = {u: dict(vs) for u, vs in capacity.items()}       # residual graph = copy of the capacities
-    res.setdefault(s, {}); res.setdefault(t, {})
+flow: String.raw`def max_flow(capacity, s, t, bfs=True):
+    # capacity[u][v] = capacity; any node type
+    # residual graph = copy of the capacities
+    res = {u: dict(vs) for u, vs in capacity.items()}
+    res.setdefault(s, {})
+    res.setdefault(t, {})
     for u in capacity:
         for v in capacity[u]:
-            res.setdefault(v, {}).setdefault(u, 0)          # reverse arc with capacity 0 if absent
+            # reverse arc with capacity 0 if absent
+            res.setdefault(v, {}).setdefault(u, 0)
     flow = 0
     while True:
-        par = {s: None}; frontier = deque([s])
+        par = {s: None}
+        frontier = deque([s])
         while frontier and t not in par:
-            u = frontier.popleft() if bfs else frontier.pop()   # BFS: Edmonds–Karp; stack: Ford–Fulkerson style
+            # BFS: Edmonds–Karp; stack: Ford–Fulkerson style
+            u = frontier.popleft() if bfs else frontier.pop()
             for v, r in res[u].items():
                 if r > 0 and v not in par:
-                    par[v] = u; frontier.append(v)
-        if t not in par: break                              # no augmenting path left
+                    par[v] = u
+                    frontier.append(v)
+        # no augmenting path left
+        if t not in par: break
+        # bottleneck = smallest residual capacity on the path
         b, v = INF, t
-        while v != s: b = min(b, res[par[v]][v]); v = par[v]    # bottleneck
+        while v != s:
+            b = min(b, res[par[v]][v])
+            v = par[v]
         v = t
         while v != s:
-            u = par[v]; res[u][v] -= b; res[v][u] += b; v = u    # decrease the forward arc, increase the reverse arc
+            # decrease the forward arc, increase the reverse arc
+            u = par[v]
+            res[u][v] -= b
+            res[v][u] += b
+            v = u
         flow += b
     return flow, res
 
-def min_cut(capacity, res, s):                             # after max_flow has finished
+def min_cut(capacity, res, s):
+    # call this after max_flow has finished
+    # S = vertices still reachable from s in the residual graph
     S, st = {s}, [s]
-    while st:                                               # vertices still reachable from s in the residual graph
+    while st:
         u = st.pop()
         for v, r in res[u].items():
-            if r > 0 and v not in S: S.add(v); st.append(v)
-    cut = [(u, v) for u in S for v in capacity.get(u, {}) if v not in S]
-    return S, cut                                           # total capacity of the arcs in the cut = maximum flow
+            if r > 0 and v not in S:
+                S.add(v)
+                st.append(v)
+    # arcs leaving S; their total capacity equals the maximum flow
+    cut = []
+    for u in capacity:
+        for v in capacity[u]:
+            if u in S and v not in S:
+                cut.append((u, v))
+    return S, cut
 
-def max_matching(left, right, edges):                      # maximum matching on a bipartite graph
+def max_matching(left, right, edges):
+    # maximum matching of a bipartite graph = maximum flow of a network
+    # S and T are new vertices: they must not clash with existing names
     cap = {'S': {u: 1 for u in left}, 'T': {}}
-    for u in left: cap[u] = {}
-    for v in right: cap[v] = {'T': 1}
-    for u, v in edges: cap[u][v] = 1
-    return max_flow(cap, 'S', 'T')[0]                       # (the nodes 'S' and 'T' must not clash with existing vertices)`,
-special: String.raw`def two_coloring(adj):                                     # {v: 0/1} if bipartite, otherwise None
+    for u in left:
+        cap[u] = {}
+    for v in right:
+        cap[v] = {'T': 1}
+    for u, v in edges:
+        cap[u][v] = 1
+    return max_flow(cap, 'S', 'T')[0]`,
+special: String.raw`def two_coloring(adj):
+    # {v: 0/1} if bipartite, otherwise None
     color = {}
     for s in adj:
         if s in color: continue
-        color[s] = 0; q = deque([s])
+        color[s] = 0
+        q = deque([s])
         while q:
             u = q.popleft()
             for v in adj[u]:
-                if v not in color: color[v] = color[u] ^ 1; q.append(v)
-                elif color[v] == color[u]: return None          # edge between two vertices of the same colour: an odd cycle exists
+                if v not in color:
+                    color[v] = 1 - color[u]
+                    q.append(v)
+                # same colour on both ends: an odd cycle exists
+                elif color[v] == color[u]:
+                    return None
     return color
 
-def is_complete(adj):                                      # K_n: simple graph, every pair of vertices is adjacent
+def is_complete(adj):
+    # K_n: simple graph, every pair of vertices is adjacent
     n = len(adj)
-    return all(v not in adj[v] and len(adj[v]) == len(set(adj[v])) == n - 1 for v in adj)
+    for v in adj:
+        # no self-loop, no parallel edge, exactly n - 1 neighbours
+        if v in adj[v]:
+            return False
+        if len(set(adj[v])) != len(adj[v]):
+            return False
+        if len(adj[v]) != n - 1:
+            return False
+    return True
 
-def is_cycle_graph(adj):                                   # C_n: n >= 3, connected, every vertex has degree 2
-    if len(adj) < 3 or any(len(adj[v]) != 2 for v in adj): return False
-    s = next(iter(adj)); seen, st = {s}, [s]
+def is_cycle_graph(adj):
+    # C_n: n >= 3, connected, every vertex has degree 2
+    if len(adj) < 3:
+        return False
+    for v in adj:
+        if len(adj[v]) != 2:
+            return False
+    s = next(iter(adj))
+    seen, st = {s}, [s]
     while st:
         u = st.pop()
         for v in adj[u]:
-            if v not in seen: seen.add(v); st.append(v)
-    return len(seen) == len(adj)                            # without this check several disjoint cycles would also pass
+            if v not in seen:
+                seen.add(v)
+                st.append(v)
+    # without this check, several disjoint cycles would also pass
+    return len(seen) == len(adj)
 
-def is_complete_bipartite(adj):                            # K_{p,q}: bipartite and every cross pair is adjacent
+def is_complete_bipartite(adj):
+    # K_{p,q}: bipartite and every cross pair is adjacent
     color = two_coloring(adj)
-    if color is None: return False
-    A = {v for v in adj if color[v] == 0}; B = set(adj) - A
-    return bool(A) and bool(B) and all(set(adj[v]) == (B if v in A else A) for v in adj)
+    if color is None:
+        return False
+    A = {v for v in adj if color[v] == 0}
+    B = set(adj) - A
+    if not A or not B:
+        return False
+    for v in adj:
+        # a vertex must be adjacent to the WHOLE other side
+        other_side = B if v in A else A
+        if set(adj[v]) != other_side:
+            return False
+    return True
 
-def count_components(vertices, edges, skip=None):          # skip = index of the edge to ignore
+def count_components(vertices, edges, skip=None):
+    # skip = index of the edge to ignore
     parent = {v: v for v in vertices}
     def find(x):
         while parent[x] != x:
-            parent[x] = parent[parent[x]]; x = parent[x]
+            parent[x] = parent[parent[x]]
+            x = parent[x]
         return x
     comps = len(parent)
     for i, (u, v) in enumerate(edges):
         if i == skip: continue
         ru, rv = find(u), find(v)
-        if ru != rv: parent[ru] = rv; comps -= 1
+        if ru != rv:
+            parent[ru] = rv
+            comps -= 1
     return comps
 
-def find_bridges(vertices, edges):                         # bridge: removing it increases the number of components. O(m(n+m))
+def find_bridges(vertices, edges):
+    # bridge: removing it increases the number of components
     base = count_components(vertices, edges)
-    return [e for i, e in enumerate(edges) if count_components(vertices, edges, skip=i) > base]
+    bridges = []
+    for i, e in enumerate(edges):
+        if count_components(vertices, edges, skip=i) > base:
+            bridges.append(e)
+    return bridges
 
-def find_cut_vertices(vertices, edges):                    # cut vertex: removing it (and its edges) increases the number of components
-    base, cuts = count_components(vertices, edges), []
+def find_cut_vertices(vertices, edges):
+    # cut vertex: removing it (and its edges) increases the number
+    # of components
+    base = count_components(vertices, edges)
+    cuts = []
     for x in vertices:
         rest = [v for v in vertices if v != x]
         sub = [(u, v) for u, v in edges if x != u and x != v]
-        if count_components(rest, sub) > base: cuts.append(x)
-    return cuts
-`,
-euler_check: String.raw`def euler_kind(graph):                                     # undirected: 'circuit', 'path' or None
-    live = [v for v in graph if graph[v]]                   # vertices with at least one edge (isolated vertices are ignored)
+        if count_components(rest, sub) > base:
+            cuts.append(x)
+    return cuts`,
+euler_check: String.raw`def euler_kind(graph):
+    # undirected: returns 'circuit', 'path' or None
+    # live = vertices with an edge (isolated vertices are ignored)
+    live = [v for v in graph if graph[v]]
     if not live: return 'circuit'
+    # all vertices with edges must lie in one component
     seen, st = {live[0]}, [live[0]]
-    while st:                                               # all vertices with edges must lie in one component
+    while st:
         u = st.pop()
         for v in graph[u]:
-            if v not in seen: seen.add(v); st.append(v)
+            if v not in seen:
+                seen.add(v)
+                st.append(v)
     if any(v not in seen for v in live): return None
-    odd = sum(len(graph[v]) % 2 for v in graph)             # a self-loop already counts 2 in len(graph[v])
-    return 'circuit' if odd == 0 else 'path' if odd == 2 else None
+    # count the odd-degree vertices (a self-loop adds 2 to a degree)
+    odd = sum(len(graph[v]) % 2 for v in graph)
+    kind = None
+    if odd == 0:
+        kind = 'circuit'
+    elif odd == 2:
+        kind = 'path'
+    return kind
 
-def euler_kind_directed(graph):                            # directed: check d+ - d-, weak connectivity
-    out = {v: len(graph[v]) for v in graph}; inn = dict.fromkeys(graph, 0)
+def euler_kind_directed(graph):
+    # directed: check d+ - d- at every vertex and weak connectivity
+    out = {v: len(graph[v]) for v in graph}
+    inn = dict.fromkeys(graph, 0)
     und = {v: set() for v in graph}
     for u in graph:
-        for v in graph[u]: inn[v] += 1; und[u].add(v); und[v].add(u)
+        for v in graph[u]:
+            inn[v] += 1
+            und[u].add(v)
+            und[v].add(u)
     live = [v for v in graph if out[v] or inn[v]]
     if live:
         seen, st = {live[0]}, [live[0]]
         while st:
             u = st.pop()
             for v in und[u]:
-                if v not in seen: seen.add(v); st.append(v)
+                if v not in seen:
+                    seen.add(v)
+                    st.append(v)
         if any(v not in seen for v in live): return None
-    diff = sorted(d for d in (out[v] - inn[v] for v in graph) if d)
-    return 'circuit' if not diff else 'path' if diff == [-1, 1] else None
-`,
-fleury: String.raw`def fleury(vertices, edges, start=None):                   # edges = [(u, v), ...]; parallel edges and self-loops are allowed
-    inc = {v: [] for v in vertices}                          # inc[v]: indices of the unused edges at v
+    # the non-zero values of d+ - d-, sorted
+    diff = []
+    for v in graph:
+        if out[v] != inn[v]:
+            diff.append(out[v] - inn[v])
+    diff.sort()
+    kind = None
+    if not diff:
+        kind = 'circuit'
+    elif diff == [-1, 1]:
+        kind = 'path'
+    return kind`,
+fleury: String.raw`def fleury(vertices, edges, start=None):
+    # edges = [(u, v), ...]; parallel edges and self-loops are allowed
+    # inc[v] = indices of the edges at v
+    inc = {v: [] for v in vertices}
     for i, (u, v) in enumerate(edges):
-        inc[u].append(i); inc[v].append(i)                   # a self-loop is stored twice (degree 2)
+        # a self-loop is stored twice (degree 2)
+        inc[u].append(i)
+        inc[v].append(i)
     odd = [v for v in vertices if len(inc[v]) % 2]
-    if len(odd) not in (0, 2): return None                   # violates the Euler theorem
+    # Euler's theorem: 0 or 2 odd vertices
+    if len(odd) not in (0, 2): return None
     if start is None:
-        start = odd[0] if odd else next((v for v in vertices if inc[v]), next(iter(vertices)))
+        if odd:
+            start = odd[0]
+        else:
+            # no odd vertex: start anywhere an edge exists
+            first = [v for v in vertices if inc[v]]
+            start = first[0] if first else next(iter(vertices))
     elif odd and start not in odd:
-        return None                                          # an open path must start at an odd-degree vertex
+        # an open path must start at an odd-degree vertex
+        return None
 
     used = [False] * len(edges)
-    def other(i, u):                                         # the other endpoint of edge i
+    def other(i, u):
+        # the other endpoint of edge i
         a, b = edges[i]
         return b if a == u else a
-    def reachable(src, banned):                              # vertices reachable through unused edges, ignoring the banned edge
+    def reachable(src, banned):
+        # vertices reachable through unused edges, ignoring one edge
         seen, st = {src}, [src]
         while st:
             x = st.pop()
             for i in inc[x]:
-                if not used[i] and i != banned and other(i, x) not in seen:
-                    seen.add(other(i, x)); st.append(other(i, x))
+                if used[i] or i == banned: continue
+                y = other(i, x)
+                if y not in seen:
+                    seen.add(y)
+                    st.append(y)
         return seen
-    def is_bridge(i, u):                                     # does removing edge i disconnect u from the other endpoint?
+    def is_bridge(i, u):
+        # does removing edge i disconnect u from the other endpoint?
         return other(i, u) not in reachable(u, i)
 
     walk, u = [start], start
     for _ in range(len(edges)):
         free = [i for i in inc[u] if not used[i]]
-        if not free: return None                             # stuck: edges remain but in another component (disconnected)
-        pick = free[0] if len(free) == 1 else next((i for i in free if not is_bridge(i, u)), free[0])
+        # stuck: edges remain, but in another component
+        if not free: return None
+        # prefer an edge that is not a bridge
+        pick = free[0]
+        if len(free) > 1:
+            for i in free:
+                if not is_bridge(i, u):
+                    pick = i
+                    break
         used[pick] = True
-        u = other(pick, u); walk.append(u)
-    return walk
-`,
-dsu: String.raw`class DSU:                                                 # any hashable element
+        u = other(pick, u)
+        walk.append(u)
+    return walk`,
+dsu: String.raw`class DSU:
+    # any hashable element
     def __init__(self, items):
-        self.parent = {x: x for x in items}                  # initially every element is its own set
-        self.rank = dict.fromkeys(items, 0)                  # upper bound on the tree height
+        # initially every element is its own set
+        self.parent = {x: x for x in items}
+        # upper bound on the tree height
+        self.rank = dict.fromkeys(items, 0)
 
-    def find(self, x):                                       # representative (root) of the set containing x
+    def find(self, x):
+        # representative (root) of the set containing x
         while self.parent[x] != x:
-            self.parent[x] = self.parent[self.parent[x]]     # path compression: skip to the grandparent
+            # path compression: skip to the grandparent
+            self.parent[x] = self.parent[self.parent[x]]
             x = self.parent[x]
         return x
 
-    def union(self, a, b):                                   # True if merged, False if already in the same set
+    def union(self, a, b):
+        # True if merged, False if already in the same set
         a, b = self.find(a), self.find(b)
         if a == b: return False
-        if self.rank[a] < self.rank[b]: a, b = b, a          # attach the shorter tree under the taller one
+        # attach the shorter tree under the taller one
+        if self.rank[a] < self.rank[b]:
+            a, b = b, a
         self.parent[b] = a
-        if self.rank[a] == self.rank[b]: self.rank[a] += 1
-        return True
-`,
-kruskal: String.raw`def kruskal(vertices, edges):                              # edges = [(u, v, w)]
-    dsu = DSU(vertices); tree, total = [], 0
-    for u, v, w in sorted(edges, key=lambda e: e[2]):        # sort by w; change the key for a different tie-break
+        if self.rank[a] == self.rank[b]:
+            self.rank[a] += 1
+        return True`,
+kruskal: String.raw`def kruskal(vertices, edges):
+    # edges = [(u, v, w)]
+    dsu = DSU(vertices)
+    tree, total = [], 0
+    # sort by w; change the key for a different tie-break
+    for u, v, w in sorted(edges, key=lambda e: e[2]):
         if dsu.union(u, v):
-            tree.append((u, v, w)); total += w
+            tree.append((u, v, w))
+            total += w
             if len(tree) == len(vertices) - 1: break
-    return total, tree                                      # len(tree) < n - 1: the graph is disconnected
-`,
-prim: String.raw`def prim(graph, s):                                        # graph[u] = [(v, w), ...] (undirected: every edge is listed twice)
+    # len(tree) < n - 1: the graph is disconnected
+    return total, tree`,
+prim: String.raw`def prim(graph, s):
+    # graph[u] = [(v, w), ...] (undirected: every edge is listed twice)
     seen, tree, total = set(), [], 0
     pq, tie = [(0, 0, s, None)], count(1)
     while pq and len(seen) < len(graph):
         w, _, u, p = heapq.heappop(pq)
         if u in seen: continue
-        seen.add(u); total += w
-        if p is not None: tree.append((p, u, w))
+        seen.add(u)
+        total += w
+        if p is not None:
+            tree.append((p, u, w))
         for v, wv in graph[u]:
-            if v not in seen: heapq.heappush(pq, (wv, next(tie), v, u))
-    return total, tree
-`,
+            if v not in seen:
+                heapq.heappush(pq, (wv, next(tie), v, u))
+    return total, tree`,
 flow_node: String.raw`def max_flow_node_cap(capacity, node_cap, s, t, bfs=True):
-    """Maximum flow when some vertices have a capacity as well as the arcs.
-
-    capacity[u][v] = arc capacity; node_cap[v] = capacity of vertex v.
-    A vertex missing from node_cap is unlimited; s and t are never limited.
-    Idea: replace every vertex v by an arc (v, 'in') -> (v, 'out') of capacity node_cap[v].
-    """
-    names = set(capacity) | {v for vs in capacity.values() for v in vs} | {s, t}
+    # Maximum flow when some vertices have a capacity too.
+    # capacity[u][v] = arc capacity; node_cap[v] = capacity of vertex v.
+    # A vertex missing from node_cap is unlimited; s and t never are.
+    # Idea: split every vertex v into (v, 'in') -> (v, 'out') with
+    # capacity node_cap[v], then run the ordinary max_flow.
+    # every vertex once, in a fixed order
+    names = [s, t]
+    for u in capacity:
+        for x in [u] + list(capacity[u]):
+            if x not in names:
+                names.append(x)
     split = {}
-    for v in names:                                          # step 1: one internal arc per vertex
-        c = INF if v in (s, t) else node_cap.get(v, INF)
+    # step 1: one internal arc per vertex
+    for v in names:
+        c = node_cap.get(v, INF)
+        if v in (s, t): c = INF
         split[(v, 'in')] = {(v, 'out'): c}
         split[(v, 'out')] = {}
-    for u in capacity:                                       # step 2: old arcs leave 'out' and enter 'in'
+    # step 2: old arcs leave 'out' and enter 'in'
+    for u in capacity:
         for v, c in capacity[u].items():
             split[(u, 'out')][(v, 'in')] = c
-    return max_flow(split, (s, 'in'), (t, 'out'), bfs)       # reuses max_flow from Listing 8-1
+    # max_flow is the function from Listing 8-1
+    return max_flow(split, (s, 'in'), (t, 'out'), bfs)
 
 def bottleneck_vertices(res, node_cap, s):
-    """Vertices whose own capacity belongs to a minimum cut (res comes from max_flow_node_cap)."""
+    # Vertices whose own capacity belongs to a minimum cut.
+    # res is the residual graph that max_flow_node_cap computed.
     seen, stack = {(s, 'in')}, [(s, 'in')]
-    while stack:                                             # reachable part of the residual graph
+    # collect the part of the residual graph reachable from s
+    while stack:
         x = stack.pop()
         for y, r in res[x].items():
-            if r > 0 and y not in seen: seen.add(y); stack.append(y)
-    return sorted(v for v in node_cap if (v, 'in') in seen and (v, 'out') not in seen)
-`,
+            if r > 0 and y not in seen:
+                seen.add(y)
+                stack.append(y)
+    # bottleneck: we reach (v, 'in') but not (v, 'out')
+    result = []
+    for v in node_cap:
+        if (v, 'in') in seen and (v, 'out') not in seen:
+            result.append(v)
+    return sorted(result)`,
 flow_node_search: String.raw`def max_flow_node_search(capacity, node_cap, s, t):
-    """Maximum flow with vertex capacities, by changing the augmenting-path search.
-
-    The graph is kept as it is. We store the flow f[u][v] on every arc and through[v], the
-    total flow that has passed through vertex v. The search runs over states (v, side):
-    (v, 'in') = we have arrived at v and its capacity is not spent yet,
-    (v, 'out') = we are about to leave v.
-    The move (v, 'in') -> (v, 'out') uses the capacity of v; the move (v, 'out') -> (v, 'in')
-    gives it back, which happens when the path cancels flow through v.
-    """
-    names = set(capacity) | {v for vs in capacity.values() for v in vs} | {s, t}
-    f = {u: {v: 0 for v in capacity.get(u, {})} for u in names}
-    pred = {v: [] for v in names}                            # pred[v] = vertices u with an arc (u, v)
+    # Maximum flow with vertex capacities, by changing the search.
+    # The graph stays as it is. We store the flow f[u][v] on every arc
+    # and through[v] = total flow that has passed through vertex v.
+    # The search runs over states (v, side):
+    #   (v, 'in')  = we arrived at v and may still use its capacity
+    #   (v, 'out') = we are about to leave v
+    # Moving (v, 'in') -> (v, 'out') uses capacity of v.
+    # Moving (v, 'out') -> (v, 'in') gives it back (the path cancels
+    # flow through v).
+    # every vertex once, in a fixed order
+    names = [s, t]
     for u in capacity:
-        for v in capacity[u]: pred[v].append(u)
+        for x in [u] + list(capacity[u]):
+            if x not in names:
+                names.append(x)
+    f = {u: {v: 0 for v in capacity.get(u, {})} for u in names}
+    # pred[v] = vertices u with an arc (u, v)
+    pred = {v: [] for v in names}
+    for u in capacity:
+        for v in capacity[u]:
+            pred[v].append(u)
     through = {v: 0 for v in names}
-    room = lambda v: INF if v in (s, t) else node_cap.get(v, INF)     # capacity of the vertex
+    # room[v] = capacity of vertex v (s and t are unlimited)
+    room = {v: node_cap.get(v, INF) for v in names}
+    room[s] = INF
+    room[t] = INF
     flow = 0
     while True:
         start, goal = (s, 'out'), (t, 'in')
-        move = {start: None}; queue = deque([start])        # move[state] = (previous state, action)
+        # move[state] = (previous state, action)
+        move = {start: None}
+        queue = deque([start])
         while queue and goal not in move:
             v, side = queue.popleft()
             nxt = []
             if side == 'out':
-                for w, c in capacity.get(v, {}).items():     # forward arc (v, w): the residual is c - f
-                    if c - f[v][w] > 0: nxt.append(((w, 'in'), ('arc', v, w, c - f[v][w])))
-                if through[v] > 0:                           # give back capacity of v
-                    nxt.append(((v, 'in'), ('node-', v, None, through[v])))
+                # forward arc (v, w): the residual is c - f
+                for w, c in capacity.get(v, {}).items():
+                    left = c - f[v][w]
+                    if left > 0:
+                        act = ('arc', v, w, left)
+                        nxt.append(((w, 'in'), act))
+                # give back capacity of v
+                if through[v] > 0:
+                    act = ('node-', v, None, through[v])
+                    nxt.append(((v, 'in'), act))
             else:
-                if room(v) - through[v] > 0:                 # spend capacity of v
-                    nxt.append(((v, 'out'), ('node+', v, None, room(v) - through[v])))
-                for u in pred[v]:                            # cancel flow on arc (u, v)
-                    if f[u][v] > 0: nxt.append(((u, 'out'), ('back', u, v, f[u][v])))
+                # spend capacity of v
+                left = room[v] - through[v]
+                if left > 0:
+                    act = ('node+', v, None, left)
+                    nxt.append(((v, 'out'), act))
+                # cancel flow on arc (u, v)
+                for u in pred[v]:
+                    if f[u][v] > 0:
+                        act = ('back', u, v, f[u][v])
+                        nxt.append(((u, 'out'), act))
             for state, act in nxt:
-                if state not in move: move[state] = ((v, side), act); queue.append(state)
+                if state not in move:
+                    move[state] = ((v, side), act)
+                    queue.append(state)
         if goal not in move: break
         path, state = [], goal
-        while move[state] is not None: state, act = move[state][0], move[state][1]; path.append(act)
-        b = min(act[3] for act in path)                      # bottleneck over arcs AND vertices
+        while move[state] is not None:
+            state, act = move[state][0], move[state][1]
+            path.append(act)
+        # bottleneck over arcs AND vertices
+        b = min(act[3] for act in path)
         for kind, x, y, _ in path:
-            if kind == 'arc': f[x][y] += b
-            elif kind == 'back': f[x][y] -= b
-            elif kind == 'node+': through[x] += b
-            else: through[x] -= b
+            if kind == 'arc':
+                f[x][y] += b
+            elif kind == 'back':
+                f[x][y] -= b
+            elif kind == 'node+':
+                through[x] += b
+            else:
+                through[x] -= b
         flow += b
-    return flow, f, through
-`,
-relabel: String.raw`def compact(graph):                                            # uses normalize and sort_key from Listing 0-1
-    """Relabel arbitrary nodes as 0..n-1 so that lists, matrices and bitmasks can be used."""
-    names = sorted(normalize(graph), key=sort_key)           # fixed order, works for mixed int and str
-    idx = {v: i for i, v in enumerate(names)}                # node -> index
+    return flow, f, through`,
+relabel: String.raw`def compact(graph):
+    # Relabel arbitrary nodes as 0..n-1, so lists, matrices and
+    # bitmasks can be used. Needs normalize and sort_key (Listing 0-1).
+    # sorted gives a fixed order, also for mixed int and str
+    names = sorted(normalize(graph), key=sort_key)
+    # idx: node -> index
+    idx = {v: i for i, v in enumerate(names)}
     adj = [[idx[v] for v in graph.get(u, [])] for u in names]
     return names, idx, adj
 
 def restore(names, values):
-    """Turn a result indexed by 0..n-1 back into a dict keyed by the original nodes."""
-    return {names[i]: x for i, x in enumerate(values)}
-`,
+    # Turn a result indexed by 0..n-1 back into a dict keyed by nodes.
+    return {names[i]: x for i, x in enumerate(values)}`,
 };
 
 /* ---------- Exercise banks ---------- */

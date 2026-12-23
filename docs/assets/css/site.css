@@ -121,7 +121,8 @@ pre .ferris-container .chili img { width: 4em; height: auto; }
 figure.fig.trace, figure.fig.trace > figcaption, .trace-box { text-align: left; }
 .trace-code pre { margin: 0; }
 .trace-code code.hljs { padding: .8rem 1rem; white-space: pre-wrap; overflow-wrap: anywhere; }
-.trace .tl { display: block; min-height: 1.35em; }
+.trace .tl { display: block; min-height: 1.35em; padding-inline-start: calc(var(--hang, 0) * 1ch + 1.05em); text-indent: calc(-1 * (var(--hang, 0) * 1ch + 1.05em)); }
+.trace .tl::before, .trace .step-marker { text-indent: 0; }
 .trace .tl.on { background: var(--search-mark-bg); }
 .step-marker { display: inline-block; margin-inline-start: .8em; padding: 0 4px; border: 1px solid var(--fg); border-radius: 4px; background: var(--bg); color: var(--fg); font: 500 .75em/1.5 var(--mono-font); cursor: pointer; user-select: none; }
 .step-marker.on { background: var(--fg); color: var(--bg); }
@@ -167,7 +168,7 @@ td.has-ptr { text-align: center; }
 svg.pt-arrows { position: absolute; left: 0; top: 0; overflow: visible; pointer-events: none; }
 svg.pt-arrows path { fill: none; stroke: var(--links); stroke-width: 1.5; }
 svg.pt-arrows polygon { fill: var(--links); }
-.trace .tl::before { content: '\25B6'; display: inline-block; width: 1.3em; color: transparent; font-size: .8em; }
+.trace .tl::before { content: '\25B6'; display: inline-block; width: 1.3em; text-indent: 0; color: transparent; font-size: .8em; }
 .trace .tl.tl-next::before { color: var(--ok); }
 .trace .tl.on::before { color: var(--bad); }
 .trace-ctl .lg { font-size: .8em; white-space: nowrap; }

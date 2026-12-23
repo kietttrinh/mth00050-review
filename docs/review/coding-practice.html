@@ -45,25 +45,30 @@
 <h2>Bài 1. Đường đi ít cạnh nhất</h2>
 <p><code>shortest_hops(graph, s, t)</code> trả về danh sách đỉnh của một đường đi từ <code>s</code> đến <code>t</code> có ít cạnh nhất, hoặc <code>None</code> nếu không có. Đồ thị là dict danh sách kề, không trọng số.</p>
 <pre><code>g = {'A': ['B', 'C'], 'B': ['D'], 'C': ['D'], 'D': []}
-shortest_hops(g, 'A', 'D')   # ['A', 'B', 'D'] or ['A', 'C', 'D']</code></pre>
+shortest_hops(g, 'A', 'D')
+# ['A', 'B', 'D'] or ['A', 'C', 'D']</code></pre>
 <p>Tham khảo: <a href="../graph/bfs-dfs.html">BFS</a>, truy vết bằng bảng cha.</p>
 
 <h2>Bài 2. Số thành phần liên thông và phát hiện chu trình</h2>
 <p><code>components(graph)</code> trả về danh sách các tập đỉnh, mỗi tập là một thành phần liên thông của đồ thị vô hướng; <code>has_cycle(graph)</code> trả về <code>True</code> nếu đồ thị vô hướng có chu trình.</p>
 <pre><code>g = {1: [2], 2: [1, 3], 3: [2], 4: [5], 5: [4]}
-components(g)   # [{1, 2, 3}, {4, 5}]
-has_cycle(g)    # False</code></pre>
+components(g)
+# [{1, 2, 3}, {4, 5}]
+has_cycle(g)
+# False</code></pre>
 <p>Tham khảo: <a href="../graph/bfs-dfs.html">DFS</a>, <a href="../graph/paths-connectivity.html">liên thông</a>. Chú ý: cạnh song song là chu trình độ dài $2$.</p>
 
 <h2>Bài 3. Đường đi ngắn nhất từ một nguồn</h2>
 <p><code>dist_from(graph, s)</code> với <code>graph[u] = [(v, w), ...]</code> và mọi $w\ge0$ trả về dict khoảng cách; đỉnh không tới được có giá trị <code>None</code>.</p>
 <pre><code>g = {'A': [('B', 5), ('C', 2)], 'B': [('D', 1)], 'C': [('B', 1), ('D', 7)], 'D': [], 'E': []}
-dist_from(g, 'A')   # {'A': 0, 'B': 3, 'C': 2, 'D': 4, 'E': None}</code></pre>
+dist_from(g, 'A')
+# {'A': 0, 'B': 3, 'C': 2, 'D': 4, 'E': None}</code></pre>
 <p>Tham khảo: <a href="../graph/dijkstra.html">Dijkstra</a>.</p>
 
 <h2>Bài 4. Cây khung nhỏ nhất bằng Kruskal</h2>
 <p><code>mst_kruskal(n, edges)</code> với đỉnh đánh số từ $0$ đến $n-1$ và <code>edges = [(u, v, w), ...]</code> trả về cặp <code>(tổng, danh_sách_cạnh)</code>, hoặc <code>None</code> nếu đồ thị không liên thông.</p>
-<pre><code>mst_kruskal(4, [(0, 1, 1), (1, 2, 2), (0, 2, 3), (2, 3, 4)])   # (7, [(0, 1, 1), (1, 2, 2), (2, 3, 4)])</code></pre>
+<pre><code>mst_kruskal(4, [(0, 1, 1), (1, 2, 2), (0, 2, 3), (2, 3, 4)])
+# (7, [(0, 1, 1), (1, 2, 2), (2, 3, 4)])</code></pre>
 <p>Tham khảo: <a href="../tree/kruskal.html">Kruskal</a> và <a href="../tree/union-find.html">Union–Find</a>.</p>
 
 <h2>Bài 5. Cây khung nhỏ nhất bằng Prim</h2>
@@ -72,20 +77,25 @@ dist_from(g, 'A')   # {'A': 0, 'B': 3, 'C': 2, 'D': 4, 'E': None}</code></pre>
 
 <h2>Bài 6. Đường đi Euler</h2>
 <p><code>euler_trail(edges)</code> với <code>edges</code> là danh sách cạnh vô hướng (có thể có cạnh song song) trả về một dãy đỉnh đi qua mọi cạnh đúng một lần, hoặc <code>None</code> nếu không tồn tại.</p>
-<pre><code>euler_trail([('A', 'B'), ('B', 'C'), ('C', 'A')])   # ['A', 'B', 'C', 'A'] or any valid rotation
-euler_trail([('A', 'B'), ('C', 'D')])               # None (disconnected)</code></pre>
+<pre><code>euler_trail([('A', 'B'), ('B', 'C'), ('C', 'A')])
+# ['A', 'B', 'C', 'A'] or any valid rotation
+euler_trail([('A', 'B'), ('C', 'D')])
+# None (disconnected)</code></pre>
 <p>Tham khảo: <a href="../graph/euler.html">điều kiện Euler</a>, <a href="../graph/hierholzer.html">Hierholzer</a>, <a href="../graph/fleury.html">Fleury</a>.</p>
 
 <h2>Bài 7. Luồng cực đại và lát cắt</h2>
 <p><code>max_flow_value(capacity, s, t)</code> trả về giá trị luồng cực đại; <code>min_cut_edges(capacity, s, t)</code> trả về tập cung của một lát cắt cực tiểu.</p>
 <pre><code>cap = {'s': {'a': 3, 'b': 2}, 'a': {'t': 2}, 'b': {'t': 3}, 't': {}}
-max_flow_value(cap, 's', 't')   # 4
-min_cut_edges(cap, 's', 't')    # {('s', 'b'), ('a', 't')}  (total capacity = 4)</code></pre>
+max_flow_value(cap, 's', 't')
+# 4
+min_cut_edges(cap, 's', 't')
+# {('s', 'b'), ('a', 't')}  (total capacity = 4)</code></pre>
 <p>Tham khảo: <a href="../network/edmonds-karp.html">Edmonds–Karp</a>, <a href="../network/min-cut-modeling.html">lát cắt cực tiểu</a>.</p>
 
 <h2>Bài 8. Ghép cặp cực đại</h2>
 <p><code>match_count(left, right, edges)</code> trả về số cặp lớn nhất trong đồ thị hai phía bằng cách quy về luồng.</p>
-<pre><code>match_count(['x', 'y'], [1, 2], [('x', 1), ('x', 2), ('y', 1)])   # 2</code></pre>
+<pre><code>match_count(['x', 'y'], [1, 2], [('x', 1), ('x', 2), ('y', 1)])
+# 2</code></pre>
 <p>Tham khảo: <a href="../network/min-cut-modeling.html">mô hình hóa</a>.</p>
 
 <h2>Bài 9. Cải thiện thuật toán</h2>

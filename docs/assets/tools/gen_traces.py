@@ -108,7 +108,8 @@ def load_code():
 
 # Code that exists only to be traced (kept out of the numbered listings).
 TRACE_ONLY = {
-    'traverse': '''def traverse(r, order, kind):                              # kind is 'pre', 'in' or 'post'
+    'traverse': '''def traverse(r, order, kind):
+    # kind is 'pre', 'in' or 'post': when the key is written down
     if r is None: return
     if kind == 'pre': order.append(r.key)
     traverse(r.left, order, kind)
@@ -200,7 +201,7 @@ def build(code):
     g_w = adjacency(G10, weighted=True)
 
     add('bfs', 'BFS từ A', 'G10', 'bfs', code['bfs'], 'bfs',
-        [r'dist\[s\] = 0; q = deque', r'u = q\.popleft\(\)', r'dist\[v\] = dist\[u\] \+ 1'],
+        [r'q = deque\(\[s\]\)', r'u = q\.popleft\(\)', r'q\.append\(v\)'],
         ['Khởi tạo: {s} có khoảng cách 0 và nằm trong hàng đợi.',
          'Lấy {u} ra khỏi đầu hàng đợi (FIFO).',
          'Phát hiện {v} từ {u}: ghi khoảng cách, đỉnh cha và đưa {v} vào cuối hàng đợi.'],
@@ -208,14 +209,14 @@ def build(code):
         lambda ns: ns['bfs'](g_adj, 'A'), expect=lambda r: r[0]['G'] == 4)
 
     add('dfs', 'DFS từ A', 'G10', 'dfs', code['bfs'], 'dfs_iter',
-        [r'u = st\.pop\(\)', r'seen\.add\(u\); order\.append\(u\)'],
+        [r'u = st\.pop\(\)', r'order\.append\(u\)'],
         ['Lấy {u} từ đỉnh ngăn xếp (LIFO). Nếu {u} đã thăm thì bỏ qua.',
          'Thăm {u} lần đầu: ghi vào thứ tự duyệt, rồi đẩy các láng giềng chưa thăm.'],
         ['seen', 'order', 'st', 'u'],
         lambda ns: ns['dfs_iter'](g_adj, 'A'), expect=lambda r: len(r) == 10)
 
     add('dijkstra', 'Dijkstra từ A', 'G10', 'dijkstra', code['dijkstra'], 'dijkstra',
-        [r'dist\[s\] = 0; pq, tie', r'du, _, u = heapq\.heappop', r'dist\[v\] = du \+ w; par\[v\] = u'],
+        [r'pq, tie = ', r'du, _, u = heapq\.heappop', r'par\[v\] = u'],
         ['Khởi tạo: d[{s}] = 0, mọi đỉnh khác là vô cùng; hàng đợi ưu tiên chứa (0, {s}).',
          'Lấy bản ghi nhỏ nhất ra khỏi heap: đỉnh {u} với khoảng cách {du}. Nếu {du} lớn hơn d[{u}] thì đây là bản ghi cũ và bị bỏ qua.',
          'Nới lỏng cung {u}{v}: tìm được đường ngắn hơn đến {v}, cập nhật d và đỉnh cha.'],
@@ -225,7 +226,7 @@ def build(code):
     bf_edges = [(e['u'], e['v'], e['w']) for e in BFG['edges']]
     bf_vertices = list(BFG['nodes'])
     add('bf', 'Bellman–Ford từ s', 'BFG', 'bf', code['bf'], 'bellman_ford',
-        [r'dist = \{v: INF', r'dist\[v\] = dist\[u\] \+ w; par\[v\] = u; changed', r'if not changed: break', r'neg = any'],
+        [r'dist\[s\] = 0', r'changed = True', r'if not changed: break', r'return dist, par, neg'],
         ['Khởi tạo: d[{s}] = 0, còn lại là vô cùng.',
          'Nới lỏng cung {u}{v} (w = {w}): d[{v}] giảm, ghi {u} làm đỉnh cha.',
          'Hết một vòng qua mọi cạnh. changed = {changed}; nếu không có gì đổi thì dừng sớm.',
@@ -236,7 +237,7 @@ def build(code):
 
     fw_edges = [(e['u'], e['v'], e['w']) for e in FWG['edges']]
     add('fw', 'Floyd–Warshall', 'FWG', 'fw', code['fw'], 'floyd_warshall',
-        [r'for k in V:', r'd\[i\]\[j\] = d\[i\]\[k\] \+ d\[k\]\[j\]; nxt', r'neg = any'],
+        [r'for k in V:', r'nxt\[i\]\[j\] = nxt\[i\]\[k\]', r'neg = any'],
         ['Cho phép dùng {k} làm đỉnh trung gian; ma trận d hiện tại.',
          'Cải thiện d[{i}][{j}] bằng đường đi qua {k}.',
          'Sau mọi giá trị của k: ma trận d cuối cùng. neg = {neg}.'],
@@ -260,16 +261,16 @@ def build(code):
     order = [3, 7, 8, 5, 6, 4, 1, 0, 2]
     fl_edges = [(E1['edges'][i]['u'], E1['edges'][i]['v']) for i in order]
     add('fleury', 'Fleury từ C', 'E1', 'fleury', code['fleury'], 'fleury',
-        [r'free = \[i for i in inc', r'pick = free\[0\] if', r'u = other\(pick, u\); walk\.append'],
+        [r'free = \[i for i in inc', r'used\[pick\] = True', r'walk\.append\(u\)'],
         ['Tại {u}, các cạnh chưa dùng (theo chỉ số): {free}.',
-         'Chọn cạnh {pick}: cạnh đầu tiên không phải cầu; nếu chỉ còn một cạnh thì bắt buộc đi.',
-         'Đi theo cạnh {pick} tới {u} và đánh dấu đã dùng. Đường đi hiện tại: {walk}.'],
+         'Chọn cạnh {pick}: cạnh đầu tiên không phải cầu (nếu chỉ còn một cạnh thì bắt buộc đi) và đánh dấu nó đã dùng.',
+         'Đi theo cạnh {pick} tới {u}. Đường đi hiện tại: {walk}.'],
         ['walk', 'used', 'free', 'pick', 'u'],
         lambda ns: ns['fleury'](list(E1['nodes']), fl_edges, 'C'),
         perm=order, expect=lambda r: r == list('CDHDGHCBAC'))
 
     add('prim', 'Prim từ A', 'G10', 'prim', code['prim'], 'prim',
-        [r'w, _, u, p = heapq\.heappop', r'seen\.add\(u\); total \+= w', r'if p is not None: tree\.append'],
+        [r'w, _, u, p = heapq\.heappop', r'total \+= w', r'tree\.append\(\(p, u, w\)\)'],
         ['Lấy cạnh nhẹ nhất ra khỏi heap: đến {u} với trọng số {w}. Nếu {u} đã trong cây thì bỏ qua.',
          'Thêm {u} vào cây: seen và total được cập nhật.',
          'Ghi cạnh ({p}, {u}) vào tập cạnh của cây.'],
@@ -278,7 +279,7 @@ def build(code):
 
     kr_edges = [(e['u'], e['v'], e['w']) for e in G10['edges']]
     add('kruskal', 'Kruskal', 'G10', 'kruskal', code['dsu'] + '\n' + code['kruskal'], 'kruskal',
-        [r'for u, v, w in sorted', r'tree\.append\(\(u, v, w\)\); total'],
+        [r'for u, v, w in sorted', r'total \+= w'],
         ['Xét cạnh ({u}, {v}) trọng số {w} theo thứ tự tăng dần. Nếu hai đầu đã cùng tập thì cạnh bị loại.',
          'union thành công: nhận cạnh vào cây, total = {total}.'],
         ['u', 'v', 'w', 'tree', 'total', 'dsu.p'],
@@ -289,7 +290,7 @@ def build(code):
         cap.setdefault(e['u'], {})[e['v']] = e['w']
     for bfs_mode, tid, title in ((True, 'ek', 'Edmonds–Karp (BFS)'), (False, 'ff', 'Ford–Fulkerson (DFS)')):
         add(tid, title, 'NETR', 'flow', code['flow'], 'max_flow',
-            [r'if t not in par: break', r'while v != s: b = min', r'flow \+= b'],
+            [r'if t not in par: break', r'v = par\[v\]', r'flow \+= b'],
             ['Tìm đường tăng luồng từ s đến t trong đồ thị thặng dư: par là cây tìm kiếm. Nếu t không có trong par thì dừng.',
              'Nút cổ chai: dung lượng thặng dư nhỏ nhất dọc đường là b = {b}.',
              'Đẩy {b} đơn vị dọc đường; tổng luồng là {flow}.'],
@@ -302,7 +303,7 @@ def build(code):
         ns['sift_down'](a, 1, 5)
         return a
     add('heap', 'Heapify xuống (sift_down)', 'HEAP', 'heap', code['heap'], 'sift_down',
-        [r'l, r, big = ', r'if r <= n and a\[r\] > a\[big\]: big = r', r'a\[i\], a\[big\] = a\[big\], a\[i\]; i = big'],
+        [r'l, r, big = ', r'if big == i: return', r'i = big'],
         ['Tại nút {i}: con trái ở {l}, con phải ở {r}; ban đầu big = {i}.',
          'Đã so xong với hai con: phần tử lớn nhất trong ba nút nằm ở vị trí big = {big}.',
          'Đổi chỗ a[i] với a[big], rồi đi xuống vị trí mới i = {i}.'],
@@ -329,7 +330,7 @@ def build(code):
     out['post']['expect'] = 'DEBGHCA'
 
     add('level', 'Level-order', 'TREE', 'trav', code['bst'], 'levelorder',
-        [r'x = q\.popleft\(\); res\.append\(x\.key\)'],
+        [r'res\.append\(x\.key\)'],
         ['Lấy {x} ra khỏi đầu hàng đợi, ghi vào kết quả; hai con của nó (nếu có) được xếp vào cuối hàng.'], ['res', 'q', 'x'],
         None, src="root = from_shape(%s)\nlevelorder(root)" % TREE_SHAPE, expect=lambda r: r == list('ABCDEGH'),
         pcfg=[['n', 'res', 'fix'], ['n', 'x', 'cur']])

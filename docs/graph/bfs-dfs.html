@@ -109,7 +109,8 @@
 </ul></div>
 <p>Bản đệ quy <code>dfs_rec</code> dùng một khung ngăn xếp của Python cho mỗi đỉnh nằm trên đường đi hiện tại. Giới hạn mặc định của Python là khoảng $1000$ khung, nên đồ thị dạng đường dài vài nghìn đỉnh làm chương trình dừng với <code>RecursionError</code>:</p>
 <pre><code class="panics">path = {i: [i + 1] if i &lt; 1999 else [] for i in range(2000)}
-dfs_rec(path, 0, set(), [])    # RecursionError: maximum recursion depth exceeded</code></pre>
+dfs_rec(path, 0, set(), [])
+# RecursionError: maximum recursion depth exceeded</code></pre>
 <p>Có hai cách khắc phục: dùng bản lặp <code>dfs_iter</code>, hoặc nâng giới hạn bằng <code>sys.setrecursionlimit</code> như trong Đoạn mã 0-1 khi biết độ sâu tối đa. Giới hạn quá lớn có thể làm trình thông dịch hết bộ nhớ ngăn xếp, nên bản lặp là lựa chọn an toàn hơn.</p>
 
 

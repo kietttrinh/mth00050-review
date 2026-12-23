@@ -255,7 +255,7 @@ def _install(ns, func_name, func_src):
 
 
 def run(snippet, func_name, func_src, src=None, call=None, marks=None, watch=(), all_locals=False,
-        max_steps=400, capture=False, mark_lines=None):
+        max_steps=800, capture=False, mark_lines=None):
     """Trace one call.
 
     marks: list of regexes (static demos: only the matching lines are steps) or None (every executed line is a step).
@@ -304,6 +304,8 @@ def run(snippet, func_name, func_src, src=None, call=None, marks=None, watch=(),
         mark_of = {}
         one_liner = len(flines) == 1
         for off, line in enumerate(flines):
+            if line.lstrip().startswith('#'):              # a comment line never runs, so it is never a step
+                continue
             for mi, rx in enumerate(marks):
                 if re.search(rx, line) and (off > 0 or one_liner) and (off + 1) not in mark_of:
                     mark_of[off + 1] = mi
@@ -700,7 +702,7 @@ def run_live(payload):
     import json
     p = json.loads(payload)
     res = run(p['snippet'], p['func'], p['code'], src=p['src'], marks=None, mark_lines=p.get('mark_lines'),
-              watch=p.get('watch') or [], all_locals=bool(p.get('all_locals')), max_steps=int(p.get('max_steps', 400)))
+              watch=p.get('watch') or [], all_locals=bool(p.get('all_locals')), max_steps=int(p.get('max_steps', 800)))
     out = {k: res.get(k) for k in ('code', 'marks', 'steps', 'out', 'error', 'truncated', 'call')}
     if res.get('error') is None and not res.get('truncated'):
         try:
