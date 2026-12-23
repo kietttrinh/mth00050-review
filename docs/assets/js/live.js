@@ -60,25 +60,105 @@
     if (!v.edit[id]) v.edit[id] = { open: false, src: null, code: null, token: 0, busy: false, msg: '', err: null };
     return v.edit[id];
   }
-  function grow(ta) {
-    var n = ta.value.split('\n').length;
-    ta.rows = Math.max(3, Math.min(24, n + 1));
-  }
-  function guardKeys(ta, run) {                    // keys typed here must never reach the book's shortcuts
-    ['keydown', 'keyup', 'keypress'].forEach(function (k) { ta.addEventListener(k, function (e) { e.stopPropagation(); }); });
-    ta.addEventListener('keydown', function (e) {
-      if (e.key === 'Tab' && !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey) {
-        e.preventDefault();
-        var s = ta.selectionStart, t = ta.selectionEnd;
-        ta.value = ta.value.slice(0, s) + '    ' + ta.value.slice(t);
-        ta.selectionStart = ta.selectionEnd = s + 4;
-        ta.dispatchEvent(new Event('input'));
-      } else if (e.key === 'Escape') {
-        ta.blur();                                 // keyboard users leave the editor with Esc (Tab inserts spaces)
-      } else if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
-        e.preventDefault(); run();
+  /* A small code editor on top of a plain textarea: highlighted Python, line numbers, auto-indent, bracket and quote
+   * pairing, Tab / Shift+Tab on whole lines, Ctrl/⌘+/ for comments. Edits go through execCommand so undo keeps working. */
+  var PAIRS = { '(': ')', '[': ']', '{': '}', "'": "'", '"': '"' };
+  function decorate(ta, run) {
+    var wrap = document.createElement('div'); wrap.className = 'ced';
+    ta.parentNode.insertBefore(wrap, ta);
+    var row = H('div', 'ced-row', null, wrap), gut = H('div', 'ced-gut', null, row), inner = H('div', 'ced-in', null, row);
+    gut.setAttribute('aria-hidden', 'true');
+    var pre = H('pre', 'ced-hl hljs', null, inner); pre.setAttribute('aria-hidden', 'true');
+    inner.appendChild(ta); ta.classList.add('ced-ta');
+    ta.spellcheck = false; ta.setAttribute('autocapitalize', 'off'); ta.setAttribute('autocomplete', 'off'); ta.setAttribute('wrap', 'off');
+    ta.rows = 1;
+
+    function refresh() {
+      var text = ta.value, n = text.split('\n').length, html;
+      try { html = window.hljs ? window.hljs.highlight('python', text, true).value : esc(text); } catch (err) { html = esc(text); }
+      pre.innerHTML = html + (/\n$/.test(text) ? ' ' : '');
+      var nums = []; for (var i = 1; i <= n; i++) nums.push(i);
+      gut.textContent = nums.join('\n');
+    }
+    function caret() {                              // keep the caret inside the visible part of the scrolling frame
+      var before = ta.value.slice(0, ta.selectionEnd).split('\n'), cs = getComputedStyle(ta);
+      var lh = parseFloat(cs.lineHeight) || 20, padT = parseFloat(cs.paddingTop) || 0, padL = parseFloat(cs.paddingLeft) || 0;
+      var cw = ta._cw || (ta._cw = measure()), col = before[before.length - 1].replace(/\t/g, '    ').length;
+      var top = padT + (before.length - 1) * lh, left = gut.offsetWidth + padL + col * cw;
+      if (top < wrap.scrollTop) wrap.scrollTop = top;
+      else if (top + lh + padT > wrap.scrollTop + wrap.clientHeight) wrap.scrollTop = top + lh + padT - wrap.clientHeight;
+      if (left < wrap.scrollLeft + gut.offsetWidth) wrap.scrollLeft = Math.max(0, left - gut.offsetWidth - 30);
+      else if (left + 12 > wrap.scrollLeft + wrap.clientWidth) wrap.scrollLeft = left + 40 - wrap.clientWidth;
+    }
+    function measure() {
+      var s = H('span', null, '0000000000', pre); s.style.visibility = 'hidden';
+      var w = s.getBoundingClientRect().width / 10; pre.removeChild(s); return w || 8;
+    }
+    function put(text) {                            // replace the selection; one undo step
+      ta.focus();
+      var ok = false;
+      try { ok = document.execCommand('insertText', false, text); } catch (err) { ok = false; }
+      if (!ok) {
+        var s = ta.selectionStart, e = ta.selectionEnd;
+        ta.value = ta.value.slice(0, s) + text + ta.value.slice(e);
+        ta.selectionStart = ta.selectionEnd = s + text.length;
+        ta.dispatchEvent(new Event('input', { bubbles: true }));
       }
-    });
+    }
+    function lineBounds() {                         // start of the first and end of the last selected line
+      var v = ta.value, a = v.lastIndexOf('\n', ta.selectionStart - 1) + 1, b = v.indexOf('\n', ta.selectionEnd);
+      if (ta.selectionEnd > ta.selectionStart && v[ta.selectionEnd - 1] === '\n') b = ta.selectionEnd - 1;
+      return [a, b < 0 ? v.length : b];
+    }
+    function reindent(fn) {                         // apply fn to every selected line and keep the selection
+      var bd = lineBounds(), v = ta.value, lines = v.slice(bd[0], bd[1]).split('\n'), s0 = ta.selectionStart, e0 = ta.selectionEnd, d0 = 0, dAll = 0;
+      var out = lines.map(function (l, i) { var r = fn(l); if (i === 0) d0 = r.length - l.length; dAll += r.length - l.length; return r; });
+      ta.setSelectionRange(bd[0], bd[1]); put(out.join('\n'));
+      ta.setSelectionRange(Math.max(bd[0], s0 + d0), e0 + dAll);
+    }
+    function onKey(e) {
+      e.stopPropagation();                          // the book's own shortcuts must not see these keys
+      if (e.isComposing || e.keyCode === 229) return;
+      var k = e.key, mod = e.ctrlKey || e.metaKey, v = ta.value, s = ta.selectionStart, en = ta.selectionEnd, prev = v[s - 1], next = v[en];
+      if (mod && k === 'Enter') { e.preventDefault(); run(); return; }
+      if (k === 'Escape') { ta.blur(); return; }
+      if (ta.readOnly) return;
+      if (mod && k === '/') {
+        e.preventDefault();
+        var bd = lineBounds(), all = v.slice(bd[0], bd[1]).split('\n').filter(function (l) { return l.trim(); });
+        var off = all.length && all.every(function (l) { return /^\s*#/.test(l); });
+        reindent(function (l) { return !l.trim() ? l : off ? l.replace(/^(\s*)# ?/, '$1') : l.replace(/^(\s*)/, '$1# '); });
+      } else if (k === 'Tab' && !mod && !e.altKey) {
+        e.preventDefault();
+        if (e.shiftKey) reindent(function (l) { return l.replace(/^( {1,4}|\t)/, ''); });
+        else if (s !== en && v.slice(s, en).indexOf('\n') >= 0) reindent(function (l) { return '    ' + l; });
+        else put('    '.slice(0, 4 - ((s - (v.lastIndexOf('\n', s - 1) + 1)) % 4)));
+      } else if (k === 'Enter' && !mod && !e.shiftKey) {
+        e.preventDefault();
+        var ls = v.lastIndexOf('\n', s - 1) + 1, head = v.slice(ls, s), ind = /^[ \t]*/.exec(head)[0];
+        var opens = /[:\(\[\{]\s*$/.test(head.replace(/#.*$/, '')) && !/^\s*#/.test(head);
+        if (prev && PAIRS[prev] && PAIRS[prev] === next && '([{'.indexOf(prev) >= 0) put('\n' + ind + '    ' + '\n' + ind), ta.setSelectionRange(s + 1 + ind.length + 4, s + 1 + ind.length + 4);
+        else put('\n' + ind + (opens ? '    ' : ''));
+      } else if (k === 'Backspace' && s === en && s > 0 && PAIRS[prev] && PAIRS[prev] === next) {
+        e.preventDefault(); ta.setSelectionRange(s - 1, s + 1); put('');
+      } else if (!mod && !e.altKey && k.length === 1 && PAIRS[k]) {
+        var close = PAIRS[k], word = /\w/;
+        if (s !== en) { e.preventDefault(); var sel = v.slice(s, en); put(k + sel + close); ta.setSelectionRange(s + 1, s + 1 + sel.length); }
+        else if ((k === "'" || k === '"') && next === k) { e.preventDefault(); ta.setSelectionRange(s + 1, s + 1); }
+        else if (!(next && word.test(next)) && !((k === "'" || k === '"') && prev && word.test(prev))) {
+          e.preventDefault(); put(k + close); ta.setSelectionRange(s + 1, s + 1);
+        }
+      } else if (!mod && k.length === 1 && ')]}'.indexOf(k) >= 0 && next === k && s === en) {
+        e.preventDefault(); ta.setSelectionRange(s + 1, s + 1);
+      }
+    }
+    ['keyup', 'keypress'].forEach(function (k) { ta.addEventListener(k, function (e) { e.stopPropagation(); }); });
+    ta.addEventListener('keydown', onKey);
+    ta.addEventListener('input', function () { refresh(); caret(); });
+    ['keyup', 'click', 'focus'].forEach(function (k) { ta.addEventListener(k, caret); });
+    ta._refresh = refresh;
+    refresh();
+    return wrap;
   }
 
   function build(v) {
@@ -91,17 +171,17 @@
         resetB = H('button', null, 'Khôi phục', bar), doneB = H('button', null, 'Đóng', bar);
     [runB, stopB, resetB, doneB].forEach(function (b) { b.type = 'button'; });
     var status = H('span', 'live-status', '', bar);
-    H('label', null, 'Đầu vào (Python): các dòng đầu tạo dữ liệu, dòng cuối là lời gọi hàm', box).htmlFor = 'live-src-' + id;
+    H('label', null, 'Đầu vào <span>(dòng cuối là lời gọi hàm)</span>', box).htmlFor = 'live-src-' + id;
     var src = H('textarea', 'live-src', null, box); src.id = 'live-src-' + id;
-    H('label', null, 'Mã của hàm <code>' + esc(base.func) + '</code> (tên hàm giữ nguyên; các hàm khác của đoạn mã vẫn dùng bản gốc)', box).htmlFor = 'live-code-' + id;
+    H('label', null, 'Hàm <code>' + esc(base.func) + '</code>', box).htmlFor = 'live-code-' + id;
     var code = H('textarea', 'live-code', null, box); code.id = 'live-code-' + id;
     var msg = H('div', 'live-msg', null, box);
-    H('p', 'live-hint', 'Ctrl/⌘ + Enter để chạy. Phím Esc thoát khỏi ô soạn thảo (Tab chèn 4 dấu cách). Python chạy ngay trong trình duyệt của bạn; lần đầu cần tải khoảng 10 MB từ mạng.', box);
-    [src, code].forEach(function (ta) { ta.spellcheck = false; ta.setAttribute('autocapitalize', 'off'); ta.setAttribute('autocomplete', 'off'); });
-    src.value = st.src; code.value = st.code; grow(src); grow(code);
-    src.addEventListener('input', function () { st.src = src.value; grow(src); });
-    code.addEventListener('input', function () { st.code = code.value; grow(code); });
-    guardKeys(src, run); guardKeys(code, run);
+    H('p', 'live-hint', 'Ctrl/⌘ + Enter: chạy · Esc: rời ô soạn', box);
+    src.value = st.src; code.value = st.code;
+    decorate(src, function () { run(); }); decorate(code, function () { run(); });
+    src._refresh(); code._refresh();
+    src.addEventListener('input', function () { st.src = src.value; });
+    code.addEventListener('input', function () { st.code = code.value; });
 
     function paint() {
       stopB.hidden = !st.busy; runB.disabled = st.busy; src.readOnly = code.readOnly = st.busy;
@@ -121,11 +201,11 @@
       var payload = {
         snippet: listing(base), func: base.func, code: st.code, src: st.src, watch: base.watch,
         mark_lines: codeChanged ? null : lines, all_locals: codeChanged, same_input: !srcChanged, max_steps: MAX_STEPS,
-        gtree: base.gtree || null, gpar: base.gpar || null, gheap: base.gheap || null, gsplit: !!base.gsplit,
+        gtree: base.gtree || null, gpar: base.gpar || null, gheap: base.gheap || null, gsplit: !!base.gsplit, gresid: !!base.gresid,
         positions: (window.GRAPHS[base.graph] || {}).nodes || null
       };
       R.send('run', JSON.stringify(payload), function (s) {
-        if (token === st.token) setStatus(s === 'loading' ? 'Đang tải Python (lần đầu hơi lâu)…' : 'Đang chạy…');
+        if (token === st.token) setStatus(s === 'loading' ? 'Đang tải Python (~10 MB, chỉ lần đầu)…' : 'Đang chạy…');
       }).then(function (m) {
         if (token !== st.token) return;
         st.busy = false; setStatus('');
@@ -164,7 +244,7 @@
       if (res.graph) T.gobj = res.graph;
       else if (srcChanged || base.gtree || base.gpar) T.gobj = null;
       else T.gobj = undefined;
-      if (T.gobj === null && srcChanged && base.graph) parts.push('<p>Hình đồ thị chỉ vẽ cho đầu vào mẫu; với đầu vào của bạn, hãy theo dõi bảng trạng thái bên dưới.</p>');
+      if (T.gobj === null && srcChanged && base.graph) parts.push('<p>Không vẽ được đồ thị cho đầu vào này; xem bảng trạng thái.</p>');
       if (!e && !res.truncated) parts.unshift('<p>Đã chạy xong: ' + res.steps.length + ' bước.</p>');
       st.msg = parts.join('');
       v.liveT[id] = T;
@@ -174,7 +254,7 @@
 
     function reset() {
       st.token++; st.busy = false; st.err = null; st.msg = '';
-      st.src = base.src; st.code = base.code; src.value = st.src; code.value = st.code; grow(src); grow(code);
+      st.src = base.src; st.code = base.code; src.value = st.src; code.value = st.code; src._refresh(); code._refresh();
       setStatus(''); paint();
       delete v.liveT[id];
       v.load(id);

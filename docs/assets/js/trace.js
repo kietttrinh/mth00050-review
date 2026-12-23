@@ -69,6 +69,21 @@
     return -1;
   }
   function setEdge(map, k, cls) { if (k >= 0) map[k] = cls; }
+  /* Labels and visibility of the arcs of a flow network. `orig` shows flow/capacity on every arc; `res` shows the residual
+   * graph: a forward arc keeps c - f and disappears when it is saturated, a bent reverse arc carries f and appears as soon as
+   * some flow could be given back. */
+  function residual(c, res, e, el) {
+    var mode = c.mode || 'orig';
+    c.G.edges.forEach(function (ed, k) {
+      var r = res && res[ed.u] ? res[ed.u][ed.v] : undefined;
+      if (ed.back) {
+        if (mode === 'res' && r > 0) { el[k] = r; e[k] = 'back'; } else e[k] = 'off';
+      } else if (mode === 'res') {
+        if (r === undefined) r = ed.w;
+        el[k] = r; e[k] = r > 0 ? '' : 'off';
+      } else el[k] = (r === undefined ? ed.w : ed.w - r) + '/' + ed.w;
+    });
+  }
 
   /* ------------------------------------------------------------------ painters
    * Each painter turns the recorded variables of step i into node and edge classes.
@@ -82,7 +97,7 @@
   var PAINT = {
     /* Generic painter driven by the rules in T.pcfg (see tools/demo_specs.py). */
     gen: function (c) {
-      var n = {}, e = {}, nl = {}, nt = {}, slot = {}, cfg = c.T.pcfg || AUTO_RULES;
+      var n = {}, e = {}, nl = {}, nt = {}, el = {}, slot = {}, cfg = c.T.pcfg || AUTO_RULES;
       function id(x) { return Array.isArray(x) ? '(' + x.map(function (y) { return typeof y === 'string' ? "'" + y + "'" : id(y); }).join(', ') + (x.length === 1 ? ',' : '') + ')' : String(x); }
       function nodesOf(v) {                       // a node, a list or set of nodes, or a dict
         if (v == null) return [];
@@ -101,6 +116,7 @@
         else if (kind === 'groups') (v || []).forEach(function (g, gi) { g.forEach(function (x) { n[id(x)] = r[2][gi % r[2].length]; }); });
         else if (kind === 'e') (v || []).forEach(function (p) { setEdge(e, edgeIdx(c.G, id(p[0]), id(p[1]), p.length > 2 ? p[2] : undefined), r[2]); });
         else if (kind === 'par') { for (var q in (v || {})) if (v[q] !== null) setEdge(e, edgeIdx(c.G, id(v[q]), q), r[2]); }
+        else if (kind === 'resid') residual(c, v, e, el);
         else if (kind === 'eall') c.G.edges.forEach(function (_, k) { e[k] = r[2]; });
         else if (kind === 'up') { for (var w in (v || {})) if (id(v[w]) !== w) setEdge(e, edgeIdx(c.G, w, id(v[w])), r[2]); }
         else if (kind === 'tree') {               // nested [key, left, right]; slots missing from this snapshot are hidden
@@ -139,7 +155,7 @@
         }
         else if (kind === 'chain') for (var i = 0; v && i + 1 < v.length; i++) setEdge(e, edgeIdx(c.G, id(v[i]), id(v[i + 1])), r[2]);
       });
-      return { n: n, e: e, nl: nl, nt: nt };
+      return { n: n, e: e, nl: nl, nt: nt, el: el };
     },
     bfs: function (c) {
       var dist = c.V('dist') || {}, par = c.V('par') || {}, q = c.V('q') || [], u = c.V('u'), n = {}, e = {}, nl = {};
@@ -238,22 +254,26 @@
     },
     flow: function (c) {
       var res = c.V('res') || {}, par = c.V('par') || {}, n = {}, e = {}, el = {}, rev = {}, G = c.G;
-      G.edges.forEach(function (ed, k) {
-        var r = res[ed.u] && res[ed.u][ed.v];
-        el[k] = ((r === undefined ? ed.w : ed.w - r)) + '/' + ed.w;
-      });
+      residual(c, res, e, el);
       n.s = 'src'; n.t = 'src';
+      function arcs(u, v) {                         // index of the forward arc u -> v and of the reverse arc u -> v
+        var fw = -1, bk = -1;
+        G.edges.forEach(function (ed, k) { if (ed.u === u && ed.v === v) { if (ed.back) bk = k; else fw = k; } });
+        return [fw, bk];
+      }
       if (par.t !== undefined && par.t !== null || 't' in par) {
         var v = 't';
         while (par[v] != null) {
-          var u = par[v], fw = edgeIdx(G, u, v);
-          if (fw >= 0) e[fw] = 'path'; else { var bw = edgeIdx(G, v, u); if (bw >= 0) { e[bw] = 'cand'; rev[bw] = 1; } }
+          var u = par[v], ab = arcs(u, v);
+          if (ab[0] >= 0) e[ab[0]] = 'path';
+          else if (c.mode === 'res' && ab[1] >= 0) e[ab[1]] = 'path';
+          else { var bw = arcs(v, u)[0]; if (bw >= 0) { e[bw] = 'cand'; rev[bw] = 1; } }
           if (!n[v] || n[v] === 'src') n[v] = n[v] || 'cur';
           v = u;
         }
       } else if (c.m === 0) {
         Object.keys(par).forEach(function (v) { n[v] = 'fix'; });
-        G.edges.forEach(function (ed, k) { if (par[ed.u] !== undefined && par[ed.v] === undefined) e[k] = 'pick'; });
+        G.edges.forEach(function (ed, k) { if (e[k] !== 'off' && par[ed.u] !== undefined && par[ed.v] === undefined) e[k] = 'pick'; });
       }
       return { n: n, e: e, nl: {}, el: el, rev: rev };
     },
@@ -382,6 +402,7 @@
   var EDGE_STYLE = {
     '': function (P) { return { col: P.muted, w: 2, a: 1 }; },
     pick: function (P) { return { col: P.ok, w: 4, a: 1 }; },
+    back: function (P) { return { col: P.hot, w: 3, a: 1 }; },
     path: function (P) { return { col: P.links, w: 5, a: 1 }; },
     cand: function (P) { return { col: P.hot, w: 3, a: 1 }; },
     rej: function (P) { return { col: P.bad, w: 2, a: .6 }; },
@@ -768,6 +789,7 @@
       this.cg = new CanvasGraph(gw, this.G, 'Graph illustration: ' + this.T.title);
       var vb = (this.T.pcfg || []).filter(function (r) { return r[0] === 'vbox'; })[0];
       this.vbox = vb ? { rule: vb, el: H('div', 'trace-vbox', null, gw) } : null;     // a table that lists a value for every vertex
+      if (this.G.edges.some(function (ed) { return ed.back; })) this.buildModes(gw);
     }
     var side = H('div', 'trace-side', null, view);
     this.now = H('div', 'trace-now', null, side);
@@ -812,12 +834,12 @@
   Viewer.prototype.paint = function (first, forward) {
     var T = this.T, st = T.steps[this.i];
     var ctx = {
-      T: T, G: this.G, i: this.i, m: st.m,
+      T: T, G: this.G, i: this.i, m: st.m, mode: this.gmode,
       V: function (name) { return st.vars[name] ? nat(st.vars[name]) : undefined; },
       at: function (k, name) { var v = T.steps[k].vars[name]; return v ? nat(v) : undefined; }
     };
     var P;
-    try { P = PAINT[T.dyn ? 'gen' : T.paint](ctx) || {}; } catch (err) { P = {}; }      // an edited program may hold anything
+    try { P = PAINT[T.dyn && T.paint !== 'flow' ? 'gen' : T.paint](ctx) || {}; } catch (err) { P = {}; }      // an edited program may hold anything
     var nodes = this.G.nodes;
     ['n', 'nl', 'nt'].forEach(function (k) {
       if (!P[k]) return;
@@ -825,6 +847,26 @@
     });
     this.cg.set(P, forward, first);
     if (this.vbox) this.paintBox(ctx);
+  };
+
+  /* Two views of a flow network: the arcs with flow/capacity, and its residual graph. */
+  Viewer.prototype.buildModes = function (host) {
+    var self = this, box = H('div', 'trace-modes', null, host), btns = {}, note = H('p', 'trace-legend', '', box);
+    var info = {
+      orig: 'Nhãn <code>f/c</code> trên mỗi cung: luồng đang chảy / dung lượng.',
+      res: 'Đồ thị thặng dư: cung xám <code>u → v</code> mang dung lượng còn lại <code>c − f</code> và biến mất khi đã đầy; cung cam cong <code>v → u</code> mang <code>f</code>, là lượng luồng có thể hoàn lại.'
+    };
+    this.gmode = this.gmode || 'res';
+    function show() {
+      Object.keys(btns).forEach(function (k) { btns[k].setAttribute('aria-pressed', k === self.gmode ? 'true' : 'false'); });
+      note.innerHTML = info[self.gmode];
+    }
+    [['res', 'Đồ thị thặng dư'], ['orig', 'Luồng / dung lượng']].forEach(function (m) {
+      var b = H('button', null, m[1], box); b.type = 'button'; btns[m[0]] = b;
+      b.addEventListener('click', function () { self.gmode = m[0]; show(); self.paint(false, false); });
+    });
+    box.insertBefore(note, null);
+    show();
   };
 
   Viewer.prototype.paintBox = function (ctx) {

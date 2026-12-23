@@ -19,7 +19,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from tracer import lit, split_graph   # noqa: E402
+from tracer import lit, split_graph, with_reverse   # noqa: E402
 
 
 def quiet(f, *a):
@@ -523,7 +523,8 @@ def build_demos(add, code, GRAPHS, adjacency):
         S, cut = ns['min_cut'](net_cap, res, 's')
         assert sum(net_cap[u][v] for u, v in cut) == fl
         return S, cut
-    add('min_cut', 'min_cut(capacity, res, s)', 'NET', 'gen', code['flow'], 'min_cut',
+    GRAPHS['NETR'] = with_reverse(NET)
+    add('min_cut', 'min_cut(capacity, res, s)', 'NETR', 'gen', code['flow'], 'min_cut',
         [r'S, st = \{s\}, \[s\]', r'u = st\.pop\(\)', r'cut = \[\(u, v\)', r'return S, cut'],
         ['S bắt đầu là {s}: tập đỉnh còn tới được từ nguồn trong đồ thị thặng dư.',
          'Lấy {u} ra khỏi ngăn xếp và đi theo các cung còn dung lượng thặng dư dương; S = {S}.',
@@ -532,7 +533,7 @@ def build_demos(add, code, GRAPHS, adjacency):
         ['res', 'S', 'st', 'u', 's', 'cut', '_ret'],
         None, src="capacity = " + lit(net_cap, 'capacity') + "\nflow, res = max_flow(capacity, 's', 't')\nmin_cut(capacity, res, 's')",
         hide=['res', 'capacity'],
-        pcfg=[['n', 'S', 'fix'], ['n1', 'u', 'cur'], ['e', 'cut', 'rej']],
+        pcfg=[['resid', 'res'], ['n', 'S', 'fix'], ['n1', 'u', 'cur'], ['e', 'cut', 'rej']],
         expect=lambda r: len(r[1]) >= 1)
 
     GRAPHS['MATCH'] = {'nodes': {'x1': [70, 60], 'x2': [70, 150], 'x3': [70, 240], 'y1': [440, 60], 'y2': [440, 150], 'y3': [440, 240]},

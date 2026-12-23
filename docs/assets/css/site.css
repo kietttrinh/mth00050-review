@@ -279,9 +279,8 @@ pre > .buttons button.edit-button:hover::before { filter: var(--copy-button-filt
 .live-bar button:disabled { opacity: .5; cursor: default; }
 .live-bar button.live-run { background: var(--links); border-color: var(--links); color: var(--on-accent, #fff); font-weight: 700; }
 .live-status { color: var(--muted); font-size: .9em; }
-.live-ed label { display: block; margin: 8px 0 3px; font-size: .88em; color: var(--muted); }
-.live-ed textarea { display: block; width: 100%; box-sizing: border-box; margin: 0; padding: 8px 10px; font-family: var(--mono-font); font-size: .85em; line-height: 1.5; tab-size: 4; white-space: pre; overflow: auto; resize: vertical; color: var(--fg); background: var(--bg); border: 1px solid var(--icons); border-radius: 4px; }
-.live-ed textarea:focus { outline: 2px solid var(--links); outline-offset: 0; }
+.live-ed label { display: block; margin: 8px 0 3px; font-size: .85em; color: var(--muted); }
+.live-ed label span { opacity: .8; }
 .live-msg p { margin: 8px 0 0; font-size: .9em; }
 .live-bad { color: var(--bad); }
 .live-out { margin: 4px 0 0; padding: 6px 10px; font-size: .85em; background: var(--bg); border: 1px solid var(--icons); max-height: 10em; overflow: auto; }
@@ -300,3 +299,20 @@ pre > .buttons button.edit-button:hover::before { filter: var(--copy-button-filt
 .trace-vbox td { font-family: var(--mono-font); }
 .trace-vbox thead th { background: var(--quote-bg); }
 .trace-vbox tr.chg td { background: var(--quote-bg); color: var(--hot); font-weight: 700; }
+
+/* the code editor of the step viewers */
+.ced { max-height: 30em; overflow: auto; border: 1px solid var(--quote-border); border-radius: 4px; background: var(--bg); }
+.ced:focus-within { outline: 2px solid var(--links); outline-offset: 0; }
+.ced-row { display: flex; min-width: 100%; width: max-content; }
+.ced-gut, .ced-hl, .ced-ta { font-family: var(--mono-font); font-size: .85em; line-height: 1.5; tab-size: 4; white-space: pre; margin: 0; padding: 8px 10px; letter-spacing: normal; }
+.ced-gut { position: sticky; left: 0; z-index: 1; flex: none; padding-inline: 8px; text-align: right; color: var(--muted); background: var(--quote-bg); border-right: 1px solid var(--quote-border); user-select: none; }
+.ced-in { position: relative; flex: 1 0 auto; min-width: 0; }
+.ced-hl { display: block; background: transparent !important; border: 0; overflow: visible; pointer-events: none; min-height: 3em; }
+.ced-ta { position: absolute; inset: 0; width: 100%; height: 100%; box-sizing: border-box; border: 0; resize: none; overflow: hidden; background: transparent; color: transparent; caret-color: var(--fg); outline: none; }
+.ced-ta::selection { background: color-mix(in srgb, var(--links) 30%, transparent); color: transparent; }
+
+/* switch between a flow network and its residual graph */
+.trace-modes { margin-top: 8px; max-width: 560px; }
+.trace-modes button { font: inherit; font-size: .85em; padding: 2px 10px; margin-inline-end: 6px; border: 1px solid var(--icons); border-radius: 4px; background: var(--bg); color: var(--fg); cursor: pointer; }
+.trace-modes button[aria-pressed="true"] { background: var(--links); border-color: var(--links); color: var(--on-accent, #fff); }
+.trace-legend { margin: 6px 0 0; font-size: .82em; color: var(--muted); }

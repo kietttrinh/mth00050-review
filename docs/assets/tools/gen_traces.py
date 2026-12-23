@@ -25,7 +25,7 @@ from itertools import count
 HERE = pathlib.Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
 import tracer                                   # noqa: E402  (shared with the in-browser runner)
-from tracer import tree_graph, parent_graph      # noqa: E402
+from tracer import tree_graph, parent_graph, with_reverse      # noqa: E402
 JS = HERE.parent / 'js'
 INF = float('inf')
 
@@ -135,6 +135,7 @@ def trace(snippet_src, func_name, call, marks, watch, frames='first', src=None):
 
 def build(code):
     G10, E1, TREE, NET, BFG, FWG = (GRAPHS[k] for k in ('G10', 'E1', 'TREE', 'NET', 'BFG', 'FWG'))
+    GRAPHS['NETR'] = with_reverse(NET)        # the flow network plus the reverse arcs of its residual graph
     out, checks = {}, []
 
     def add(tid, title, graph, paint, snippet, func, marks, caps, watch, call, hide=(), expect=None, extra=None, perm=None, callstr=None, pcfg=None, tree=None, autograph=None, ret=None, src=None):
@@ -182,6 +183,8 @@ def build(code):
                 out[tid]['gheap'] = rule[1]
             if rule[0] == 'split':
                 out[tid]['gsplit'] = True
+            if rule[0] == 'resid':
+                out[tid]['gresid'] = True
         if '.' in func:
             out[tid]['indent'] = 4
         if pcfg:
@@ -283,14 +286,14 @@ def build(code):
     for e in NET['edges']:
         cap.setdefault(e['u'], {})[e['v']] = e['w']
     for bfs_mode, tid, title in ((True, 'ek', 'Edmonds–Karp (BFS)'), (False, 'ff', 'Ford–Fulkerson (DFS)')):
-        add(tid, title, 'NET', 'flow', code['flow'], 'max_flow',
+        add(tid, title, 'NETR', 'flow', code['flow'], 'max_flow',
             [r'if t not in par: break', r'while v != s: b = min', r'flow \+= b'],
             ['Tìm đường tăng luồng từ s đến t trong đồ thị thặng dư: par là cây tìm kiếm. Nếu t không có trong par thì dừng.',
-             'Nút cổ chai: sức chứa dư nhỏ nhất dọc đường là b = {b}.',
+             'Nút cổ chai: dung lượng thặng dư nhỏ nhất dọc đường là b = {b}.',
              'Đẩy {b} đơn vị dọc đường; tổng luồng là {flow}.'],
             ['par', 'b', 'flow', 'res', 't'],
             (lambda m: (lambda ns: ns['max_flow']({k: dict(v) for k, v in cap.items()}, 's', 't', m)))(bfs_mode),
-            hide=['res'], expect=lambda r: r[0] == 19, extra={'cap': cap})
+            hide=['res'], expect=lambda r: r[0] == 19, extra={'cap': cap}, pcfg=[['resid', 'res']])
 
     def heap_call(ns):
         a = [None, 6, 7, 8, 3, 5]

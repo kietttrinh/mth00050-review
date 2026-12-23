@@ -630,6 +630,15 @@ def infer_graph(created, positions=None):
     return None
 
 
+def with_reverse(graph, curve=34):
+    """The same flow network plus, for every arc u -> v, a curved arc v -> u flagged `back`: the reverse arc of the
+    residual graph. A viewer shows it only while the residual graph is on screen."""
+    edges = [dict(e, dir=True) for e in graph['edges'] if not e.get('back')]
+    have = {(e['u'], e['v']) for e in edges}
+    back = [dict(u=e['v'], v=e['u'], w=None, dir=True, back=True, curve=curve) for e in edges if (e['v'], e['u']) not in have]
+    return dict(graph, edges=edges + back)
+
+
 def split_graph(capacity, node_cap, positions=None, half=34):
     """The network of the vertex-capacity reduction: every vertex v becomes (v, 'in') -> (v, 'out').
 
@@ -706,6 +715,8 @@ def run_live(payload):
             graph = split_graph(made.get('capacity') or {}, made.get('node_cap') or {}, p.get('positions'))
         elif not p.get('same_input'):
             graph = infer_graph(res.get('created') or {}, p.get('positions'))
+            if graph is not None and p.get('gresid'):
+                graph = with_reverse(graph)
     except Exception:
         graph = None
     out['graph'] = graph
