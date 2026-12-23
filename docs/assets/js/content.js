@@ -556,7 +556,8 @@ def postorder(r):
 
 def inorder_iter(r):
     # iterative version using a stack
-    res, st = [], []
+    res = []
+    st = []
     while r or st:
         while r:
             st.append(r)
@@ -567,7 +568,10 @@ def inorder_iter(r):
     return res
 
 def levelorder(r):
-    res, q = [], deque([r] if r else [])
+    res = []
+    q = deque()
+    if r:
+        q.append(r)
     while q:
         x = q.popleft()
         res.append(x.key)

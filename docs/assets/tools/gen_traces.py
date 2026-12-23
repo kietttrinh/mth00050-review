@@ -108,14 +108,21 @@ def load_code():
 
 # Code that exists only to be traced (kept out of the numbered listings).
 TRACE_ONLY = {
-    'traverse': '''def traverse(r, order, kind):
-    # kind is 'pre', 'in' or 'post': when the key is written down
+    'pre': '''def preorder(r, order):
     if r is None: return
-    if kind == 'pre': order.append(r.key)
-    traverse(r.left, order, kind)
-    if kind == 'in': order.append(r.key)
-    traverse(r.right, order, kind)
-    if kind == 'post': order.append(r.key)''',
+    order.append(r.key)
+    preorder(r.left, order)
+    preorder(r.right, order)''',
+    'in': '''def inorder(r, order):
+    if r is None: return
+    inorder(r.left, order)
+    order.append(r.key)
+    inorder(r.right, order)''',
+    'post': '''def postorder(r, order):
+    if r is None: return
+    postorder(r.left, order)
+    postorder(r.right, order)
+    order.append(r.key)''',
 }
 
 class Node:                                     # trees for the old traversal demos are built with this class
@@ -318,11 +325,10 @@ def build(code):
         return n['A']
 
     TREE_SHAPE = "['A', ['B', ['D', None, None], ['E', None, None]], ['C', ['G', None, None], ['H', None, None]]]"
-    for kind, label in (('pre', 'Pre-order'), ('in', 'In-order'), ('post', 'Post-order')):
-        rx = r"if kind == '%s': order\.append" % kind
-        add(kind, label, 'TREE', 'trav', TRACE_ONLY['traverse'], 'traverse', [rx],
+    for kind, label, func in (('pre', 'Pre-order', 'preorder'), ('in', 'In-order', 'inorder'), ('post', 'Post-order', 'postorder')):
+        add(kind, label, 'TREE', 'trav', TRACE_ONLY[kind], func, [r'order\.append'],
             ['Thăm nút {r}: ghi vào kết quả. Mỗi nút được thăm đúng một lần.'], ['order', 'r'], None,
-            src="root = from_shape(%s)\norder = []\ntraverse(root, order, '%s')" % (TREE_SHAPE, kind),
+            src="root = from_shape(%s)\norder = []\n%s(root, order)" % (TREE_SHAPE, func),
             pcfg=[['n', 'order', 'fix'], ['n', 'r', 'cur']],
             ret="None (kết quả nằm trong order)", expect=lambda r: True)
     out['pre']['expect'] = 'ABDECGH'
