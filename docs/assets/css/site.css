@@ -305,10 +305,10 @@ pre > .buttons button.edit-button:hover::before { filter: var(--copy-button-filt
 .ced { max-height: 30em; overflow: auto; border: 1px solid var(--quote-border); border-radius: 4px; background: var(--bg); }
 .ced:focus-within { outline: 2px solid var(--links); outline-offset: 0; }
 .ced-row { display: flex; min-width: 100%; width: max-content; }
-.ced-gut, .ced-hl, .ced-ta { font-family: var(--mono-font); font-size: .85em; line-height: 1.5; tab-size: 4; white-space: pre; margin: 0; padding: 8px 10px; letter-spacing: normal; }
+.ced-gut, .ced .ced-hl.hljs, .ced-ta { font-family: var(--mono-font); font-size: .85em; line-height: 1.5; tab-size: 4; white-space: pre; margin: 0; padding: 8px 10px; letter-spacing: normal; }
 .ced-gut { position: sticky; left: 0; z-index: 1; flex: none; padding-inline: 8px; text-align: right; color: var(--muted); background: var(--quote-bg); border-right: 1px solid var(--quote-border); user-select: none; }
 .ced-in { position: relative; flex: 1 0 auto; min-width: 0; }
-.ced-hl { display: block; background: transparent !important; border: 0; overflow: visible; pointer-events: none; min-height: 3em; }
+.ced .ced-hl.hljs { display: block; background: transparent !important; border: 0; overflow: visible; pointer-events: none; min-height: 3em; }
 .ced-ta { position: absolute; inset: 0; width: 100%; height: 100%; box-sizing: border-box; border: 0; resize: none; overflow: hidden; background: transparent; color: transparent; caret-color: var(--fg); outline: none; }
 .ced-ta::selection { background: color-mix(in srgb, var(--links) 30%, transparent); color: transparent; }
 
