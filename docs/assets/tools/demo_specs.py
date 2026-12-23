@@ -19,7 +19,7 @@ import os
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from tracer import lit   # noqa: E402
+from tracer import lit, split_graph   # noqa: E402
 
 
 def quiet(f, *a):
@@ -555,6 +555,7 @@ def build_demos(add, code, GRAPHS, adjacency):
                               [('s', 'a', 3), ('s', 'b', 2), ('a', 't', 2), ('a', 'b', 1), ('b', 't', 3)]], 'h': 300}
     nf_cap = {'s': {'a': 3, 'b': 2}, 'a': {'t': 2, 'b': 1}, 'b': {'t': 3}}
     nf_node = {'a': 2}
+    GRAPHS['NFS'] = split_graph(nf_cap, nf_node, {'s': [75, 150], 'a': [275, 60], 'b': [275, 240], 't': [485, 150]})
     add('max_flow_node_search', 'max_flow_node_search(capacity, node_cap, s, t)', 'NF', 'gen', code['flow_node_search'], 'max_flow_node_search',
         [r'flow = 0$', r'if goal not in move: break', r'flow \+= b'],
         ['Chưa có luồng: flow = 0. Dưới mỗi đỉnh là luồng đã đi qua / dung lượng của đỉnh (∞ nếu đỉnh không bị giới hạn).',
@@ -567,7 +568,7 @@ def build_demos(add, code, GRAPHS, adjacency):
         callstr="max_flow_node_search(capacity, {'a': 2}, 's', 't')", hide=['lab'],
         pcfg=[['nl', 'lab'], ['e', 'arcs', 'path'], ['vbox', 'lab', 'Dung lượng đỉnh', 'Luồng đã qua / dung lượng']], expect=lambda r: r == 4)
 
-    add('max_flow_node_cap', 'max_flow_node_cap(capacity, node_cap, s, t)', 'NF', 'gen', code['flow'] + '\n' + code['flow_node'], 'max_flow_node_cap',
+    add('max_flow_node_cap', 'max_flow_node_cap(capacity, node_cap, s, t)', 'NFS', 'gen', code['flow'] + '\n' + code['flow_node'], 'max_flow_node_cap',
         [r'names = set\(capacity\)', r"split\[\(v, 'in'\)\] = \{\(v, 'out'\)", r'split\[\(u, \'out\'\)\]\[\(v, \'in\'\)\] = c', r'return max_flow\(split'],
         ['Thu thập mọi đỉnh: names = {names}.',
          'Bước 1: đỉnh {v} tách thành hai nút, (v, in) và (v, out), nối bằng một cung có dung lượng bằng dung lượng của đỉnh. split = {split}.',
@@ -576,12 +577,12 @@ def build_demos(add, code, GRAPHS, adjacency):
         ['names', 'split', 'u', 'v', 'c', '_ret', 'lab={x: "c=%s" % node_cap.get(x, "∞") for x in set(capacity) | {y for u in capacity for y in capacity[u]}}'],
         lambda ns: ns['max_flow_node_cap'](nf_cap, nf_node, 's', 't')[0],
         callstr="max_flow_node_cap(capacity, {'a': 2}, 's', 't')", hide=['names', 'lab'],
-        pcfg=[['nl', 'lab'], ['n1', 'v', 'cur'], ['vbox', 'lab', 'Dung lượng đỉnh', 'Dung lượng']], expect=lambda r: r == 4)
+        pcfg=[['split', 'split'], ['vbox', 'lab', 'Dung lượng đỉnh', 'Dung lượng']], expect=lambda r: r == 4)
 
     def _bn(ns):
         fl, res = ns['max_flow_node_cap'](nf_cap, nf_node, 's', 't')
         return ns['bottleneck_vertices'](res, nf_node, 's')
-    add('bottleneck_vertices', 'bottleneck_vertices(res, node_cap, s)', 'NF', 'gen', code['flow'] + '\n' + code['flow_node'], 'bottleneck_vertices',
+    add('bottleneck_vertices', 'bottleneck_vertices(res, node_cap, s)', 'NFS', 'gen', code['flow'] + '\n' + code['flow_node'], 'bottleneck_vertices',
         [r"seen, stack = \{\(s, 'in'\)\}", r'x = stack\.pop\(\)', r'return sorted'],
         ['Bắt đầu từ (s, in) trên đồ thị thặng dư đã tách đôi.',
          'Lấy {x} ra khỏi ngăn xếp và mở rộng theo các cung còn dung lượng thặng dư dương. Đã tới: {seen}.',
@@ -589,7 +590,7 @@ def build_demos(add, code, GRAPHS, adjacency):
         ['seen', 'stack', 'x', 'reach=sorted({a[0] for a in seen})', '_ret', 'lab={x: "c=%s" % node_cap.get(x, "∞") for x in set(capacity) | {y for u in capacity for y in capacity[u]}}'],
         None, src="capacity = " + lit(nf_cap, 'capacity') + "\nnode_cap = {'a': 2}\nflow, res = max_flow_node_cap(capacity, node_cap, 's', 't')\nbottleneck_vertices(res, node_cap, 's')",
         hide=['res', 'lab'],
-        pcfg=[['nl', 'lab'], ['n', 'reach', 'fix'], ['n', '_ret', 'cur'], ['vbox', 'lab', 'Dung lượng đỉnh', 'Dung lượng']], expect=lambda r: r == ['a'])
+        pcfg=[['split', 'split'], ['n', 'seen', 'fix'], ['n1', 'x', 'cur'], ['vbox', 'lab', 'Dung lượng đỉnh', 'Dung lượng']], expect=lambda r: r == ['a'])
 
     # ------------------------------------------------------------------ tree/traversal-bst.html
     SH = 'shape=_shape(root)'             # the whole tree, held in the global name `root` that the input text defines

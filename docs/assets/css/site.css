@@ -120,7 +120,7 @@ pre .ferris-container .chili img { width: 4em; height: auto; }
 .trace-box { border: 1px solid var(--icons); background: var(--bg); }
 figure.fig.trace, figure.fig.trace > figcaption, .trace-box { text-align: left; }
 .trace-code pre { margin: 0; }
-.trace-code code.hljs { padding: .8rem 1rem; white-space: pre; }
+.trace-code code.hljs { padding: .8rem 1rem; white-space: pre-wrap; overflow-wrap: anywhere; }
 .trace .tl { display: block; min-height: 1.35em; }
 .trace .tl.on { background: var(--search-mark-bg); }
 .step-marker { display: inline-block; margin-inline-start: .8em; padding: 0 4px; border: 1px solid var(--fg); border-radius: 4px; background: var(--bg); color: var(--fg); font: 500 .75em/1.5 var(--mono-font); cursor: pointer; user-select: none; }
@@ -255,7 +255,7 @@ table.pt-vars tr:nth-child(n), table.pt-dict tr:nth-child(n) { background: trans
 #lab > p.tiny { margin: 0; padding: 8px 12px; border-top: 1px solid var(--icons); }
 
 /* Demo call shown above the code of a step viewer: the call that was really executed and what it returned. */
-.trace-call { margin: 0 0 .5em; padding: .5em .8em; font-family: var(--mono-font); font-size: .85em; background: var(--quote-bg); border-block: .1em solid var(--quote-border); overflow-wrap: anywhere; }
+.trace-call { margin: 0 0 .5em; padding: .5em .8em; font-family: var(--mono-font); font-size: .85em; border-block: .1em solid var(--quote-border); overflow-wrap: anywhere; }
 .trace-call code { background: transparent; padding: 0; }
 .trace-call .pr { color: var(--muted); user-select: none; }
 .trace-call .rv { color: var(--fg); font-weight: 600; }
@@ -271,7 +271,7 @@ pre > .buttons button.edit-button::before {
 pre > .buttons button.edit-button:hover::before { filter: var(--copy-button-filter-hover); }
 .trace-ctl .edit-open { margin-inline-start: auto; }
 .live-host:empty { display: none; }
-.live-ed { padding: 10px 12px; border-bottom: 1px solid var(--icons); background: var(--quote-bg); }
+.live-ed { padding: 10px 12px; border-bottom: 1px solid var(--icons); }
 .live-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; margin-bottom: 8px; }
 .live-bar b { margin-inline-end: auto; }
 .live-bar button { font: inherit; font-size: .9em; padding: 2px 10px; border: 1px solid var(--icons); border-radius: 4px; background: var(--bg); color: var(--fg); cursor: pointer; }

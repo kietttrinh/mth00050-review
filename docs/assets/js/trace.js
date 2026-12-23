@@ -83,7 +83,7 @@
     /* Generic painter driven by the rules in T.pcfg (see tools/demo_specs.py). */
     gen: function (c) {
       var n = {}, e = {}, nl = {}, nt = {}, slot = {}, cfg = c.T.pcfg || AUTO_RULES;
-      function id(x) { return Array.isArray(x) ? '(' + x.map(id).join(', ') + (x.length === 1 ? ',' : '') + ')' : String(x); }
+      function id(x) { return Array.isArray(x) ? '(' + x.map(function (y) { return typeof y === 'string' ? "'" + y + "'" : id(y); }).join(', ') + (x.length === 1 ? ',' : '') + ')' : String(x); }
       function nodesOf(v) {                       // a node, a list or set of nodes, or a dict
         if (v == null) return [];
         if (Array.isArray(v)) {
@@ -117,6 +117,25 @@
           var len = (v || []).length;
           Object.keys(c.G.nodes).forEach(function (x) { n[x] = +x < len ? '' : 'off'; nt[x] = +x < len ? v[+x] : ''; });
           c.G.edges.forEach(function (ed, k) { e[k] = +ed.v < len ? '' : 'off'; });
+        }
+        else if (kind === 'split') {              // vertex-capacity reduction: the split network grows out of the original one
+          var have = {}, any = false;
+          if (v && typeof v === 'object') Object.keys(v).forEach(function (a) { Object.keys(v[a] || {}).forEach(function (b) { have[a + '|' + b] = 1; any = true; }); });
+          var full = v === undefined;                // no such variable in this step: show the finished network
+          var outOf = function (x) { return x.replace(/'in'\)$/, "'out')"); };
+          var side = function (x) { return /'out'\)$/.test(x) ? 'out' : 'in'; };
+          var name = function (x) { var m = /^\(\s*'?(.*?)'?,\s*'(?:in|out)'\)$/.exec(x); return m ? m[1] : x; };
+          var shown = {};
+          c.G.edges.forEach(function (ed, k) {
+            var su = side(ed.u), sv = side(ed.v), built;
+            if (su === 'in' && sv === 'in') { built = full || have[outOf(ed.u) + '|' + ed.v]; e[k] = built ? 'off' : ''; }     // original arc
+            else { built = full || have[ed.u + '|' + ed.v]; e[k] = built ? '' : 'off'; if (built) { shown[ed.u] = 1; shown[ed.v] = 1; } }
+          });
+          Object.keys(c.G.nodes).forEach(function (x) {
+            nt[x] = name(x); nl[x] = side(x);
+            n[x] = side(x) === 'out' && !shown[x] ? 'off' : '';
+            if (n[x] === 'off') nl[x] = '';
+          });
         }
         else if (kind === 'chain') for (var i = 0; v && i + 1 < v.length; i++) setEdge(e, edgeIdx(c.G, id(v[i]), id(v[i + 1])), r[2]);
       });
@@ -516,10 +535,11 @@
     /* labels: weights on edges, values under nodes */
     c.textAlign = 'center'; c.textBaseline = 'middle';
     this.edges.forEach(function (E) {
-      if (E.label === '') return;
+      if (E.label === '' || !E.col || E.col[3] < .04) return;
+      c.globalAlpha = Math.min(1, E.col[3]);
       c.font = '600 12px "Open Sans", sans-serif';
       c.lineWidth = 4; c.strokeStyle = css(P.bg); c.strokeText(E.label, E.lx, E.ly);
-      c.fillStyle = css(P.fg); c.fillText(E.label, E.lx, E.ly);
+      c.fillStyle = css(P.fg); c.fillText(E.label, E.lx, E.ly); c.globalAlpha = 1;
     });
     this.ids.forEach(function (id) {
       var n = self.nodes[id], p = self.G.nodes[id];

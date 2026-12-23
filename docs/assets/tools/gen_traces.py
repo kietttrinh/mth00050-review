@@ -180,6 +180,8 @@ def build(code):
         for rule in (pcfg or []):
             if rule[0] == 'heap':
                 out[tid]['gheap'] = rule[1]
+            if rule[0] == 'split':
+                out[tid]['gsplit'] = True
         if '.' in func:
             out[tid]['indent'] = 4
         if pcfg:

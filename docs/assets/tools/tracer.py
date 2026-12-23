@@ -630,6 +630,48 @@ def infer_graph(created, positions=None):
     return None
 
 
+def split_graph(capacity, node_cap, positions=None, half=34):
+    """The network of the vertex-capacity reduction: every vertex v becomes (v, 'in') -> (v, 'out').
+
+    The graph holds both pictures, so a viewer can turn one into the other: the original arcs (u,'in') -> (v,'in')
+    and the arcs of the split network, (v,'in') -> (v,'out') and (u,'out') -> (v,'in'). `positions` may be keyed by
+    the original vertices or by the nodes of an earlier split graph (then the middle of each pair is used)."""
+    import ast
+    centre = {}
+    for k, pos in (positions or {}).items():
+        try:
+            key = ast.literal_eval(k)
+        except Exception:
+            key = k
+        if isinstance(key, tuple) and len(key) == 2 and key[1] in ('in', 'out'):
+            centre.setdefault(str(key[0]), []).append(pos)
+        else:
+            centre.setdefault(str(key), []).append(pos)
+    centre = {k: [sum(p[0] for p in v) / len(v), sum(p[1] for p in v) / len(v)] for k, v in centre.items()}
+    names = list(dict.fromkeys([str(u) for u in capacity] + [str(v) for x in capacity.values() for v in x]))
+    base = _layout(names, centre, [(str(u), str(v)) for u, x in capacity.items() for v in x])
+    nodes = {}
+    for v in names:
+        x, y = base[v]
+        nodes[str((v, 'in'))] = [round(x - half), round(y)]
+        nodes[str((v, 'out'))] = [round(x + half), round(y)]
+    edges = [dict(u=str((str(u), 'in')), v=str((str(v), 'in')), w=_cap(c), dir=True) for u, x in capacity.items() for v, c in x.items()]
+    for v in names:
+        c = (node_cap or {}).get(v)
+        edges.append(dict(u=str((v, 'in')), v=str((v, 'out')), w=_cap(c) if c is not None else '\u221e', dir=True))
+    for u, x in capacity.items():
+        for v, c in x.items():
+            edges.append(dict(u=str((str(u), 'out')), v=str((str(v), 'in')), w=_cap(c), dir=True))
+    return {'nodes': nodes, 'edges': edges, 'h': 300, 'split': True}
+
+
+def _cap(c):
+    return '\u221e' if c == INF_VALUE else c
+
+
+INF_VALUE = float('inf')
+
+
 def run_live(payload):
     """Entry point of the browser worker: JSON in, JSON out."""
     import json
@@ -659,6 +701,9 @@ def run_live(payload):
             graph = parent_graph(res['steps'], p['gpar'], pos)
         elif p.get('gheap'):
             graph = heap_graph(res['steps'], p['gheap'])
+        elif p.get('gsplit'):
+            made = res.get('created') or {}
+            graph = split_graph(made.get('capacity') or {}, made.get('node_cap') or {}, p.get('positions'))
         elif not p.get('same_input'):
             graph = infer_graph(res.get('created') or {}, p.get('positions'))
     except Exception:
