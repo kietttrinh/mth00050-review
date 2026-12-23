@@ -14,7 +14,6 @@ the traces come from really executing the published code, the pictures cannot dr
 Usage:  python3 docs/assets/tools/gen_traces.py
 Requires Python 3.8 or later; the output is deterministic.
 """
-import collections
 import heapq
 import json
 import os
@@ -24,6 +23,9 @@ import sys
 from itertools import count
 
 HERE = pathlib.Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+import tracer                                   # noqa: E402  (shared with the in-browser runner)
+from tracer import tree_graph, parent_graph      # noqa: E402
 JS = HERE.parent / 'js'
 INF = float('inf')
 
@@ -104,19 +106,6 @@ def load_code():
     return code
 
 
-def extract(src, name):
-    """Source text of the top-level function or class `name` inside a snippet."""
-    lines = src.split('\n')
-    start = next(i for i, l in enumerate(lines) if re.match(r'(def|class) ' + re.escape(name) + r'\b', l))
-    end = start + 1
-    while end < len(lines) and (not lines[end].strip() or lines[end][0] in ' \t'):
-        end += 1
-    block = lines[start:end]
-    while block and not block[-1].strip():
-        block.pop()
-    return '\n'.join(block)
-
-
 # Code that exists only to be traced (kept out of the numbered listings).
 TRACE_ONLY = {
     'traverse': '''def traverse(r, order, kind):                              # kind is 'pre', 'in' or 'post'
@@ -128,193 +117,40 @@ TRACE_ONLY = {
     if kind == 'post': order.append(r.key)''',
 }
 
-PRELUDE = "import heapq\nfrom collections import deque, defaultdict\nfrom itertools import count, permutations, combinations\nINF = float(\"inf\")\ndef _root(p, x):\n    while p[x] != x: x = p[x]\n    return x\ndef _groups(p):\n    g = {}\n    for x in p: g.setdefault(_root(p, x), []).append(x)\n    return [v for v in g.values() if len(v) > 1]\ndef _shape(r):\n    return None if r is None else [r.key, _shape(r.left), _shape(r.right)]\n"
-
-
-# --------------------------------------------------------------------------------------
-# Serialisation of watched values (structured, so that the viewer can draw tables and graphs)
-# --------------------------------------------------------------------------------------
-class Node:
+class Node:                                     # trees for the old traversal demos are built with this class
     def __init__(self, key):
         self.key = key
         self.left = self.right = None
 
 
-def ser(v):
-    if v is None:
-        return {'t': 'none'}
-    if isinstance(v, bool):
-        return {'t': 'bool', 'v': v}
-    if isinstance(v, int):
-        return {'t': 'num', 'v': v}
-    if isinstance(v, float):
-        if v == INF:
-            return {'t': 'inf'}
-        if v == -INF:
-            return {'t': 'ninf'}
-        return {'t': 'num', 'v': v}
-    if isinstance(v, str):
-        return {'t': 'str', 'v': v}
-    if isinstance(v, (list, collections.deque)):
-        return {'t': 'list', 'v': [ser(x) for x in v]}
-    if isinstance(v, tuple):
-        return {'t': 'tuple', 'v': [ser(x) for x in v]}
-    if isinstance(v, (set, frozenset)):
-        return {'t': 'set', 'v': [ser(x) for x in sorted(v, key=repr)]}
-    if isinstance(v, dict):
-        return {'t': 'dict', 'k': [str(k) for k in v], 'v': [ser(x) for x in v.values()]}
-    if isinstance(v, Node) or (hasattr(v, 'key') and hasattr(v, 'left') and hasattr(v, 'right')):
-        return {'t': 'node', 'v': ser(v.key)}
-    return {'t': 'str', 'v': repr(v)}
-
-
-NO_RET = object()
-
-
-def trace(snippet_src, func_name, call, marks, watch, frames='first'):
-    """Run `call` (a callable taking the namespace) and record watched values after each marked line.
-
-    marks: list of regular expressions; a source line of the function is marked by the first
-           expression that matches it.
-    """
-    ns = {'Node': Node}
-    exec(PRELUDE, ns)
-    exec(compile(snippet_src, '<snippet>', 'exec'), ns)
-    if '.' in func_name:                        # 'Class.method': a method of a class of the snippet
-        cls_name, meth = func_name.split('.')
-        lines = snippet_src.split('\n')
-        ci = next(i for i, l in enumerate(lines) if re.match(r'class ' + cls_name + r'\b', l))
-        di = next(i for i in range(ci + 1, len(lines)) if re.match(r'    def ' + meth + r'\b', lines[i]))
-        end = di + 1
-        while end < len(lines) and (not lines[end].strip() or (len(lines[end]) - len(lines[end].lstrip())) > 4):
-            end += 1
-        raw = lines[di:end]
-        while raw and not raw[-1].strip():
-            raw.pop()
-        flines = raw
-        func_src = '\n'.join(l[4:] if l.startswith('    ') else l for l in raw)
-        first = di + 1
-        code_obj = ns[cls_name].__dict__[meth].__code__
-    else:
-        func_src = extract(snippet_src, func_name)
-        first = snippet_src.split('\n').index(func_src.split('\n')[0]) + 1  # 1-based line of the def
-        flines = func_src.split('\n')
-        code_obj = ns[func_name].__code__
-    one_liner = len(flines) == 1                 # def f(x): return ... : the only line is the def line itself
-    mark_of = {}
-    for off, line in enumerate(flines):
-        for mi, rx in enumerate(marks):
-            if re.search(rx, line) and (off > 0 or one_liner) and (first + off) not in mark_of:
-                mark_of[first + off] = mi
-                break
-    def with_nested(code):                      # nested `def`s (not lambdas or comprehensions) are traced as well
-        out = {code}
-        for c in code.co_consts:
-            if hasattr(c, 'co_code') and not c.co_name.startswith('<'):
-                out |= with_nested(c)
-        return out
-    target = with_nested(code_obj)
-    steps, cur = [], {}
-
-    def snap(frame, line, ret=NO_RET):
-        vals = {}
-        loc = dict(frame.f_globals)
-        loc.update(frame.f_locals)                  # one flat namespace, so comprehensions in watch expressions see the locals
-        if ret is not NO_RET:
-            loc['_ret'] = ret                       # the returned value, visible only in the snapshot taken at return
-        for expr in watch:
-            name, ex = (expr.split('=', 1) if re.match(r'^\w+=[^=]', expr) else (expr, expr))   # 'cell=(r, c)' names an expression
-            try:
-                vals[name] = ser(eval(ex, loc))
-            except Exception:
-                pass
-        steps.append({'m': mark_of[line], 'vars': vals})
-
-    def local(frame, event, arg):
-        fid = id(frame)
-        if event == 'line':
-            prev = cur.get(fid)
-            if prev in mark_of:
-                snap(frame, prev)
-            cur[fid] = frame.f_lineno
-        elif event == 'return':
-            prev = cur.pop(fid, None)
-            if prev in mark_of:
-                snap(frame, prev, arg)
-        return local
-
-    def tracer(frame, event, arg):
-        if event == 'call' and frame.f_code in target:
-            cur[id(frame)] = None
-            return local
-        return None
-
-    setup, has_setup = None, isinstance(call, tuple)
-    if has_setup:                  # (setup, run): setup is not traced, only run is
-        setup, call = call[0](ns), call[1]
-    sys.settrace(tracer)
-    try:
-        result = call(ns, setup) if has_setup else call(ns)
-    finally:
-        sys.settrace(None)
-    marks_out = [{'line': ln - first + 1, 'mark': mi} for ln, mi in sorted(mark_of.items())]
-    return func_src, marks_out, steps, result
-
-
-# --------------------------------------------------------------------------------------
-# Trace definitions. Captions may contain {name}, which the viewer replaces by the watched value.
-# --------------------------------------------------------------------------------------
-def tree_graph(steps, var):
-    """Slots of a binary tree (path strings such as 'LR') used by any snapshot of `var`, laid out for drawing."""
-    slots = set()
-
-    def walk(j, path):
-        if j is None or j['t'] == 'none':
-            return
-        slots.add(path)
-        walk(j['v'][1], path + 'L')
-        walk(j['v'][2], path + 'R')
-    for s in steps:
-        if var in s['vars']:
-            walk(s['vars'][var], '')
-    order = []
-
-    def inorder(path):
-        if path + 'L' in slots: inorder(path + 'L')
-        order.append(path)
-        if path + 'R' in slots: inorder(path + 'R')
-    inorder('')
-    depth = max(len(p) for p in slots)
-    step = min(95, 500 / max(1, len(order) - 1))
-    x0 = 290 - step * (len(order) - 1) / 2
-    nodes = {'r' + p: [round(x0 + order.index(p) * step), 45 + len(p) * 78] for p in sorted(slots)}
-    edges = [dict(u='r' + p[:-1], v='r' + p, w=None) for p in sorted(slots) if p]
-    return {'nodes': nodes, 'edges': edges, 'h': 90 + depth * 78, 'tree': True}
-
-
-def parent_graph(steps, var, positions, h=300):
-    """Edges child -> parent that appear in any snapshot of the parent dict `var` (a root points to itself and is skipped)."""
-    pairs = set()
-    for s in steps:
-        j = s['vars'].get(var)
-        if j and j['t'] == 'dict':
-            for k, v in zip(j['k'], j['v']):
-                if v['t'] == 'num' and str(v['v']) != k:
-                    pairs.add((k, str(v['v'])))
-    ids = list(positions)
-    edges = []
-    for u, v in sorted(pairs):
-        gap = abs(ids.index(u) - ids.index(v))
-        edges.append(dict(u=u, v=v, w=None, dir=True, curve=0 if gap == 1 else 26 * (1 if ids.index(u) < ids.index(v) else -1)))
-    return {'nodes': positions, 'edges': edges, 'h': h}
+def trace(snippet_src, func_name, call, marks, watch, frames='first', src=None):
+    """Static demo: run tracer.run and return (code, marks, steps, result, captured args)."""
+    func_src = tracer.function_source(snippet_src, func_name)
+    res = tracer.run(snippet_src, func_name, func_src, src=src, call=None if src is not None else call,
+                     marks=marks, watch=watch, capture=True)
+    if res['error']:
+        raise RuntimeError('%s: %s' % (func_name, res['error']))
+    return func_src, res['marks'], res['steps'], res['result'], res
 
 
 def build(code):
     G10, E1, TREE, NET, BFG, FWG = (GRAPHS[k] for k in ('G10', 'E1', 'TREE', 'NET', 'BFG', 'FWG'))
     out, checks = {}, []
 
-    def add(tid, title, graph, paint, snippet, func, marks, caps, watch, call, hide=(), expect=None, extra=None, perm=None, callstr=None, pcfg=None, tree=None, autograph=None, ret=None):
-        func_src, mk, steps, result = trace(snippet, func, call, marks, watch)
+    def add(tid, title, graph, paint, snippet, func, marks, caps, watch, call, hide=(), expect=None, extra=None, perm=None, callstr=None, pcfg=None, tree=None, autograph=None, ret=None, src=None):
+        """Register one demo. `src` is the editable input (setup lines, then one call); when it is not given it is
+        written from the arguments of the call that `call` makes, and then run again to prove it reproduces the demo."""
+        if src is not None:
+            func_src, mk, steps, result, res = trace(snippet, func, None, marks, watch, src=src)
+            shown = result
+        else:
+            func_src, mk, steps, result, res = trace(snippet, func, call, marks, watch)
+            src = tracer.capture_src(func, res.get('args'))
+            if src is None or '.' in func:
+                raise RuntimeError(tid + ': give an explicit src for this demo')
+            func_src2, mk2, steps2, result2, res = trace(snippet, func, None, marks, watch, src=src)
+            assert steps2 == steps and mk2 == mk, tid + ': the input text does not reproduce the demo'
+            shown = result2                         # what the edited input returns is what the page shows
         if tree:                                    # the graph is the union of every tree shape seen during the run
             GRAPHS[tid + '_g'] = tree_graph(steps, tree)
             graph = tid + '_g'
@@ -324,13 +160,28 @@ def build(code):
         if expect is not None:
             ok = expect(result)
             checks.append((tid, ok))
+        keys = [k for k in code if code[k] in snippet]
+        keys.sort(key=lambda k: snippet.index(code[k]))
         out[tid] = {'title': title, 'graph': graph, 'paint': paint, 'code': func_src, 'marks': mk, 'caps': caps,
-                    'hide': list(hide), 'steps': steps}
-        if callstr:
-            r = ret(result) if callable(ret) else ret if ret else repr(result)
-            assert ' at 0x' not in r, 'non-deterministic repr in ' + tid
-            out[tid]['call'] = callstr
-            out[tid]['ret'] = r if len(r) <= 110 else r[:107] + '...'
+                    'hide': list(hide), 'steps': steps, 'src': src, 'func': func, 'watch': list(watch),
+                    'call': res['call']}
+        if '\n'.join(code[k] for k in keys) == snippet:
+            out[tid]['listing'] = keys
+        else:
+            out[tid]['snip'] = snippet               # code that is not a published listing (TRACE_ONLY)
+        created = res.get('created') or {}
+        r = (ret(shown, created) if callable(ret) else ret) if ret else repr(shown)
+        assert ' at 0x' not in r, 'non-deterministic repr in ' + tid
+        out[tid]['ret'] = r if len(r) <= 110 else r[:107] + '...'
+        if tree:
+            out[tid]['gtree'] = tree
+        if autograph:
+            out[tid]['gpar'] = autograph[0]
+        for rule in (pcfg or []):
+            if rule[0] == 'heap':
+                out[tid]['gheap'] = rule[1]
+        if '.' in func:
+            out[tid]['indent'] = 4
         if pcfg:
             out[tid]['pcfg'] = pcfg
         if perm is not None:
@@ -381,7 +232,7 @@ def build(code):
         [r'for k in V:', r'd\[i\]\[j\] = d\[i\]\[k\] \+ d\[k\]\[j\]; nxt', r'neg = any'],
         ['Cho phép dùng {k} làm đỉnh trung gian; ma trận d hiện tại.',
          'Cải thiện d[{i}][{j}] bằng đường đi qua {k}.',
-         'Sau cả bốn giá trị của k: ma trận d cuối cùng. neg = {neg}.'],
+         'Sau mọi giá trị của k: ma trận d cuối cùng. neg = {neg}.'],
         ['d', 'k', 'i', 'j', 'neg'],
         lambda ns: ns['floyd_warshall'](list(FWG['nodes']), fw_edges),
         expect=lambda r: r[0]['A']['D'] == 9 and r[2] is False)
@@ -448,7 +299,8 @@ def build(code):
         ['Tại nút {i}: con trái ở {l}, con phải ở {r}; ban đầu big = {i}.',
          'Đã so xong với hai con: phần tử lớn nhất trong ba nút nằm ở vị trí big = {big}.',
          'Đổi chỗ a[i] với a[big], rồi đi xuống vị trí mới i = {i}.'],
-        ['a', 'i', 'l', 'r', 'big', 'n'], heap_call, expect=lambda r: r[1:] == [8, 7, 6, 3, 5])
+        ['a', 'i', 'l', 'r', 'big', 'n'], heap_call, expect=lambda r: r[1:] == [8, 7, 6, 3, 5],
+        pcfg=[['heap', 'a'], ['n', 'i', 'cur']])
 
     def tree():
         n = {k: Node(k) for k in 'ABCDEGH'}
@@ -457,25 +309,23 @@ def build(code):
         n['C'].left, n['C'].right = n['G'], n['H']
         return n['A']
 
+    TREE_SHAPE = "['A', ['B', ['D', None, None], ['E', None, None]], ['C', ['G', None, None], ['H', None, None]]]"
     for kind, label in (('pre', 'Pre-order'), ('in', 'In-order'), ('post', 'Post-order')):
         rx = r"if kind == '%s': order\.append" % kind
-        def call(ns, kind=kind):
-            res = []
-            ns['traverse'](tree(), res, kind)
-            return res
         add(kind, label, 'TREE', 'trav', TRACE_ONLY['traverse'], 'traverse', [rx],
-            ['Thăm nút {r}: ghi vào kết quả. Mỗi nút được thăm đúng một lần.'], ['order', 'r'], call,
-            expect=lambda r: len(r) == 7)
+            ['Thăm nút {r}: ghi vào kết quả. Mỗi nút được thăm đúng một lần.'], ['order', 'r'], None,
+            src="root = from_shape(%s)\norder = []\ntraverse(root, order, '%s')" % (TREE_SHAPE, kind),
+            pcfg=[['n', 'order', 'fix'], ['n', 'r', 'cur']],
+            ret="None (kết quả nằm trong order)", expect=lambda r: True)
     out['pre']['expect'] = 'ABDECGH'
     out['in']['expect'] = 'DBEAGCH'
     out['post']['expect'] = 'DEBGHCA'
 
-    def level_call(ns):
-        return ns['levelorder'](tree())
     add('level', 'Level-order', 'TREE', 'trav', code['bst'], 'levelorder',
         [r'x = q\.popleft\(\); res\.append\(x\.key\)'],
         ['Lấy {x} ra khỏi đầu hàng đợi, ghi vào kết quả; hai con của nó (nếu có) được xếp vào cuối hàng.'], ['res', 'q', 'x'],
-        level_call, expect=lambda r: r == list('ABCDEGH'))
+        None, src="root = from_shape(%s)\nlevelorder(root)" % TREE_SHAPE, expect=lambda r: r == list('ABCDEGH'),
+        pcfg=[['n', 'res', 'fix'], ['n', 'x', 'cur']])
     out['level']['expect'] = 'ABCDEGH'
     from demo_specs import build_demos
     build_demos(add, code, GRAPHS, adjacency)

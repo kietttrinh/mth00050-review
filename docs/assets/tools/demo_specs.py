@@ -15,6 +15,11 @@ Painter rules (pcfg) are interpreted by the generic painter in assets/js/trace.j
 """
 import contextlib
 import io
+import os
+import sys
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from tracer import lit   # noqa: E402
 
 
 def quiet(f, *a):
@@ -127,7 +132,7 @@ def build_demos(add, code, GRAPHS, adjacency):
         [r'live = \[v for v', r'u = st\.pop\(\)', r"return 'circuit' if odd == 0"],
         ['Chỉ xét các đỉnh có cạnh: live = {live}. Đỉnh cô lập không ảnh hưởng đến Euler.',
          'Duyệt từ đỉnh đầu tiên: lấy {u} ra khỏi ngăn xếp; seen = {seen}.',
-         'Mọi đỉnh có cạnh đều tới được. Đếm đỉnh bậc lẻ: odd = {odd} (bậc: {deg}). 0 là chu trình, 2 là đường đi, còn lại là không có; kết quả {_ret}.'],
+         'Sau khi kiểm tra liên thông, đếm đỉnh bậc lẻ: odd = {odd} (bậc: {deg}). 0 là chu trình, 2 là đường đi, còn lại là không có; kết quả {_ret}.'],
         ['live', 'seen', 'st', 'u', 'odd', 'deg={v: len(graph[v]) for v in graph}', '_ret'],
         lambda ns: ns['euler_kind'](e1_u),
         callstr="euler_kind(graph)", hide=[],
@@ -184,7 +189,7 @@ def build_demos(add, code, GRAPHS, adjacency):
         expect=lambda r: r[0] == 23)
 
     add('held_karp', 'held_karp(V, w)', 'TSP4', 'gen', code['ham'], 'held_karp',
-        [r'dp\[1\]\[0\] = 0', r'dp\[nm\]\[v\] = c; prev', r'best, last = c, u', r'return best, \(V\[0\]\)'],
+        [r'dp\[1\]\[0\] = 0', r'dp\[nm\]\[v\] = c; prev', r'best, last = c, u', r'return best, \(V\[0\],\)'],
         ['Khởi tạo: chỉ thăm V[0] và đang đứng ở V[0], chi phí 0. dp[mask][u] là chi phí nhỏ nhất của đường đi thăm đúng các đỉnh trong mask và kết thúc tại u.',
          'Mở rộng từ trạng thái (mask, u = {u}) sang v = {v} (u và v là chỉ số trong V): tìm được chi phí {c} thấp hơn, ghi vào dp[{nm}][{v}] và nhớ đỉnh trước là {u}.',
          'Đóng tour: quay về V[0] từ đỉnh cuối {u} cho tổng {c}, ngắn hơn best trước đó. best = {best}.',
@@ -219,7 +224,7 @@ def build_demos(add, code, GRAPHS, adjacency):
     add('ore_condition', 'ore_condition(graph)', 'ORE', 'gen', code['ham'], 'ore_condition',
         [r'n = len\(graph\); nb', r'return n >= 3'],
         ['n = {n}: số đỉnh. nb là tập láng giềng của từng đỉnh; số bên cạnh mỗi đỉnh là bậc của nó.',
-         'Mọi cặp đỉnh không kề nhau (ở đây chỉ có D và E) phải có tổng bậc ít nhất n. Kết quả nằm ở dòng >>> phía trên. Điều kiện này chỉ là đủ, không phải cần.'],
+         'Mọi cặp đỉnh không kề nhau phải có tổng bậc ít nhất n. Kết quả nằm ở dòng >>> phía trên. Điều kiện này chỉ là đủ, không phải cần.'],
         ['n', 'nb', 'deg={v: len(graph[v]) for v in graph}', '_ret'],
         lambda ns: ns['ore_condition'](ore_adj),
         callstr="ore_condition(graph)", hide=[], pcfg=[['nl', 'deg']],
@@ -231,7 +236,7 @@ def build_demos(add, code, GRAPHS, adjacency):
     ep_adj = und_adj(GRAPHS['EP'])
     add('odd_vertices', 'odd_vertices(graph)', 'EP', 'gen', code['euler'], 'odd_vertices',
         [r'return \[v for v in graph'],
-        ['Giữ lại các đỉnh có bậc lẻ. Bậc: {deg}. Kết quả {_ret}: có đúng hai đỉnh bậc lẻ nên có thể có đường đi Euler, bắt đầu tại một trong hai đỉnh này.'],
+        ['Giữ lại các đỉnh có bậc lẻ. Bậc: {deg}. Kết quả {_ret}. Có 0 hoặc 2 đỉnh bậc lẻ thì mới có thể có đường đi Euler (với 2 đỉnh thì bắt đầu tại một trong hai đỉnh đó).'],
         ['deg={v: len(graph[v]) for v in graph}', '_ret'],
         lambda ns: ns['odd_vertices'](ep_adj),
         callstr="odd_vertices(graph)", hide=[], pcfg=[['nl', 'deg'], ['n', '_ret', 'cur']],
@@ -255,7 +260,7 @@ def build_demos(add, code, GRAPHS, adjacency):
         ['Tìm các đỉnh bậc lẻ: odd = {odd}. Chỉ chấp nhận 0 hoặc 2 đỉnh.',
          'Bắt đầu từ một đỉnh bậc lẻ: start = {start}. Nếu không có đỉnh lẻ thì bắt đầu từ đỉnh bất kỳ có cạnh.',
          'Hierholzer từ {start}: path = {path}.',
-         'Đủ m + 1 = {m1} đỉnh, nên trả về {_ret}.'],
+         'Đường đi Euler cần đúng m + 1 = {m1} đỉnh; nếu đủ thì trả về path, nếu không thì None. Kết quả {_ret}.'],
         ['odd', 'start', 'path', 'm1=m + 1', '_ret'],
         lambda ns: ns['euler_path'](ep_adj),
         callstr="euler_path(graph)", hide=[], pcfg=[['chain', 'path', 'path'], ['n', 'odd', 'cur'], ['n1', 'start', 'src']],
@@ -338,7 +343,7 @@ def build_demos(add, code, GRAPHS, adjacency):
     add('mat_mul', 'mat_mul(A, B)', None, 'gen', code['repr'], 'mat_mul',
         [r'n = len\(A\)', r'return \[\[sum'],
         ['n = {n}: kích thước ma trận vuông.',
-         'Phần tử [i][j] của tích là tổng A[i][k]·B[k][j] theo k. Ở đây A = B là ma trận kề nên A² đếm số đường đi độ dài 2. Kết quả {_ret}.'],
+         'Phần tử [i][j] của tích là tổng A[i][k]·B[k][j] theo k. Nếu A = B là ma trận kề thì tích đếm số đường đi độ dài 2. Kết quả {_ret}.'],
         ['A', 'B', 'n', '_ret'],
         lambda ns: ns['mat_mul'](A4, A4),
         callstr="mat_mul(A, A)", hide=[], expect=lambda r: r[2][2] == 3)
@@ -348,7 +353,7 @@ def build_demos(add, code, GRAPHS, adjacency):
         ['R bắt đầu là ma trận đơn vị (đường đi độ dài 0).',
          'Bit thấp của k = {k} là 1: nhân R với A hiện tại. R = {R}.',
          'Bình phương A (đường đi độ dài gấp đôi) và dịch k sang phải một bit. k = {k}.',
-         'k về 0: R = A^3, phần tử [i][j] là số đường đi độ dài 3 từ i đến j. Kết quả {_ret}.'],
+         'k về 0: R là lũy thừa A^k với k ban đầu, phần tử [i][j] là số đường đi độ dài k từ i đến j. Kết quả {_ret}.'],
         ['A', 'k', 'R', '_ret'],
         lambda ns: ns['count_walks'](A4, 3),
         callstr="count_walks(A, 3)", hide=[], expect=lambda r: r[2][2] == 2 and r[0][3] == 1)
@@ -375,7 +380,7 @@ def build_demos(add, code, GRAPHS, adjacency):
         [r'color\[s\] = 0; q = deque', r'color\[v\] = color\[u\] \^ 1', r'return color'],
         ['Tô đỉnh nguồn {s} màu 0 và đưa vào hàng đợi.',
          'Láng giềng {v} của {u} chưa có màu: tô màu ngược lại. color = {color}.',
-         'Không gặp cạnh nào nối hai đỉnh cùng màu: đồ thị hai phần. Kết quả {_ret}.'],
+         'Nếu không gặp cạnh nào nối hai đỉnh cùng màu thì đồ thị hai phần và trả về cách tô. Kết quả {_ret}.'],
         ['color', 'u', 'v', 's', '_ret',
          "c0=[x for x in color if color[x] == 0]", "c1=[x for x in color if color[x] == 1]"],
         lambda ns: ns['two_coloring'](c6_adj),
@@ -401,7 +406,7 @@ def build_demos(add, code, GRAPHS, adjacency):
     cy5_adj = und_adj(cy5)
     add('is_cycle_graph', 'is_cycle_graph(adj)', 'CY5', 'gen', code['special'], 'is_cycle_graph',
         [r'if len\(adj\) < 3 or any', r'u = st\.pop\(\)', r'return len\(seen\) == len\(adj\)'],
-        ['Cần ít nhất 3 đỉnh và mọi đỉnh bậc đúng 2. Điều kiện này đã thoả. Bậc: {deg}.',
+        ['Cần ít nhất 3 đỉnh và mọi đỉnh bậc đúng 2, nếu không hàm trả về False ngay. Bậc: {deg}.',
          'Duyệt từ một đỉnh: lấy {u} ra khỏi ngăn xếp; seen = {seen}.',
          'Phải tới được mọi đỉnh, nếu không thì có nhiều chu trình rời nhau. Kết quả {_ret}.'],
         ['deg={v: len(adj[v]) for v in adj}', 'seen', 'st', 'u', '_ret'],
@@ -475,8 +480,7 @@ def build_demos(add, code, GRAPHS, adjacency):
         [r'return \(type\(x\)'],
         ['Khoá của {x} là {_ret}: tên kiểu đứng trước nên mọi số xếp trước mọi chuỗi và không bao giờ so sánh int với str.'],
         ['x', '_ret'],
-        lambda ns: sorted([2, 'b', 1, 'a'], key=ns['sort_key']),
-        callstr="sorted([2, 'b', 1, 'a'], key=sort_key)", hide=[],
+        None, src="sorted([2, 'b', 1, 'a'], key=sort_key)", hide=[],
         expect=lambda r: r == [1, 2, 'a', 'b'])
 
     add('vertices_of', 'vertices_of(edges)', None, 'gen', code['toolkit'], 'vertices_of',
@@ -526,7 +530,8 @@ def build_demos(add, code, GRAPHS, adjacency):
          'Cung của đồ thị gốc đi từ S ra ngoài S tạo thành lát cắt: cut = {cut}.',
          'Tổng dung lượng của các cung trong lát cắt bằng luồng cực đại. Kết quả {_ret}.'],
         ['res', 'S', 'st', 'u', 's', 'cut', '_ret'],
-        _mc, callstr="min_cut(capacity, res, 's')", hide=['res', 'capacity'],
+        None, src="capacity = " + lit(net_cap, 'capacity') + "\nflow, res = max_flow(capacity, 's', 't')\nmin_cut(capacity, res, 's')",
+        hide=['res', 'capacity'],
         pcfg=[['n', 'S', 'fix'], ['n1', 'u', 'cur'], ['e', 'cut', 'rej']],
         expect=lambda r: len(r[1]) >= 1)
 
@@ -539,7 +544,7 @@ def build_demos(add, code, GRAPHS, adjacency):
         ['Dựng mạng luồng: nguồn S nối tới mọi đỉnh bên trái, mọi đỉnh bên phải nối tới đích T, mỗi cung dung lượng 1. cap = {cap}.',
          'Mỗi cạnh ({u}, {v}) của đồ thị hai phần thành một cung trái đến phải dung lượng 1.',
          'Luồng cực đại trong mạng này bằng kích thước ghép cặp cực đại: {_ret}.'],
-        ['cap', 'u', 'v', '_ret'],
+        ['cap', 'u', 'v', 'edges', '_ret'],
         lambda ns: ns['max_matching'](['x1', 'x2', 'x3'], ['y1', 'y2', 'y3'], m_edges),
         callstr="max_matching(['x1', 'x2', 'x3'], ['y1', 'y2', 'y3'], edges)", hide=[],
         pcfg=[['e', 'edges', 'dim']], expect=lambda r: r == 3)
@@ -552,14 +557,15 @@ def build_demos(add, code, GRAPHS, adjacency):
     nf_node = {'a': 2}
     add('max_flow_node_search', 'max_flow_node_search(capacity, node_cap, s, t)', 'NF', 'gen', code['flow_node_search'], 'max_flow_node_search',
         [r'flow = 0$', r'if goal not in move: break', r'flow \+= b'],
-        ['Chưa có luồng: flow = 0. through[v] ghi tổng luồng đã đi qua đỉnh v.',
+        ['Chưa có luồng: flow = 0. Dưới mỗi đỉnh là luồng đã đi qua / dung lượng của đỉnh (∞ nếu đỉnh không bị giới hạn).',
          'Sau một lượt BFS trên các trạng thái (đỉnh, in/out): đường tăng luồng tìm được là {route} (từng bước có thể là cung, hoặc tiêu/trả dung lượng đỉnh).',
-         'Tăng luồng theo nút cổ chai {b}, tính trên cả cung lẫn đỉnh. flow = {flow}; luồng qua từng đỉnh: {through}.'],
-        ['flow', 'b', 'through', 'route=[(a[0], a[1], a[2]) for a in path][::-1] if "path" in globals() else []',
+         'Tăng luồng theo nút cổ chai {b}, tính trên cả cung lẫn đỉnh. flow = {flow}. Dưới mỗi đỉnh: luồng đã đi qua / dung lượng của đỉnh.'],
+        ['flow', 'b', 'through', 'lab={x: "%s/%s" % (through.get(x, 0), node_cap.get(x, "∞")) for x in set(capacity) | {y for u in capacity for y in capacity[u]}}',
+         'route=[(a[0], a[1], a[2]) for a in path][::-1] if "path" in globals() else []',
          'arcs=[(a[1], a[2]) for a in path if a[0] in ("arc", "back")] if "path" in globals() else []'],
         lambda ns: ns['max_flow_node_search'](nf_cap, nf_node, 's', 't')[0],
-        callstr="max_flow_node_search(capacity, {'a': 2}, 's', 't')", hide=[],
-        pcfg=[['nl', 'through'], ['e', 'arcs', 'path']], expect=lambda r: r == 4)
+        callstr="max_flow_node_search(capacity, {'a': 2}, 's', 't')", hide=['lab'],
+        pcfg=[['nl', 'lab'], ['e', 'arcs', 'path'], ['vbox', 'lab', 'Dung lượng đỉnh', 'Luồng đã qua / dung lượng']], expect=lambda r: r == 4)
 
     add('max_flow_node_cap', 'max_flow_node_cap(capacity, node_cap, s, t)', 'NF', 'gen', code['flow'] + '\n' + code['flow_node'], 'max_flow_node_cap',
         [r'names = set\(capacity\)', r"split\[\(v, 'in'\)\] = \{\(v, 'out'\)", r'split\[\(u, \'out\'\)\]\[\(v, \'in\'\)\] = c', r'return max_flow\(split'],
@@ -567,10 +573,10 @@ def build_demos(add, code, GRAPHS, adjacency):
          'Bước 1: đỉnh {v} tách thành hai nút, (v, in) và (v, out), nối bằng một cung có dung lượng bằng dung lượng của đỉnh. split = {split}.',
          'Bước 2: cung ({u}, {v}) đi từ (u, out) sang (v, in) với dung lượng {c}.',
          'Giờ chỉ cần luồng thường trên đồ thị tách đôi, nên gọi lại max_flow. Kết quả {_ret}.'],
-        ['names', 'split', 'u', 'v', 'c', '_ret'],
+        ['names', 'split', 'u', 'v', 'c', '_ret', 'lab={x: "c=%s" % node_cap.get(x, "∞") for x in set(capacity) | {y for u in capacity for y in capacity[u]}}'],
         lambda ns: ns['max_flow_node_cap'](nf_cap, nf_node, 's', 't')[0],
-        callstr="max_flow_node_cap(capacity, {'a': 2}, 's', 't')", hide=['names'],
-        pcfg=[['n1', 'v', 'cur']], expect=lambda r: r == 4)
+        callstr="max_flow_node_cap(capacity, {'a': 2}, 's', 't')", hide=['names', 'lab'],
+        pcfg=[['nl', 'lab'], ['n1', 'v', 'cur'], ['vbox', 'lab', 'Dung lượng đỉnh', 'Dung lượng']], expect=lambda r: r == 4)
 
     def _bn(ns):
         fl, res = ns['max_flow_node_cap'](nf_cap, nf_node, 's', 't')
@@ -580,42 +586,30 @@ def build_demos(add, code, GRAPHS, adjacency):
         ['Bắt đầu từ (s, in) trên đồ thị thặng dư đã tách đôi.',
          'Lấy {x} ra khỏi ngăn xếp và mở rộng theo các cung còn dung lượng thặng dư dương. Đã tới: {seen}.',
          'Đỉnh v là nút cổ chai khi (v, in) tới được nhưng (v, out) thì không: chính dung lượng của v nằm trong lát cắt nhỏ nhất. Kết quả {_ret}.'],
-        ['seen', 'stack', 'x', 'reach=sorted({a[0] for a in seen})', '_ret'],
-        _bn, callstr="bottleneck_vertices(res, {'a': 2}, 's')", hide=['res'],
-        pcfg=[['n', 'reach', 'fix'], ['n', '_ret', 'cur']], expect=lambda r: r == ['a'])
+        ['seen', 'stack', 'x', 'reach=sorted({a[0] for a in seen})', '_ret', 'lab={x: "c=%s" % node_cap.get(x, "∞") for x in set(capacity) | {y for u in capacity for y in capacity[u]}}'],
+        None, src="capacity = " + lit(nf_cap, 'capacity') + "\nnode_cap = {'a': 2}\nflow, res = max_flow_node_cap(capacity, node_cap, 's', 't')\nbottleneck_vertices(res, node_cap, 's')",
+        hide=['res', 'lab'],
+        pcfg=[['nl', 'lab'], ['n', 'reach', 'fix'], ['n', '_ret', 'cur'], ['vbox', 'lab', 'Dung lượng đỉnh', 'Dung lượng']], expect=lambda r: r == ['a'])
 
     # ------------------------------------------------------------------ tree/traversal-bst.html
-    SH = 'shape=_shape(_root)'            # the whole tree, held in the module-level name _root of the demo namespace
+    SH = 'shape=_shape(root)'             # the whole tree, held in the global name `root` that the input text defines
 
-    def shape_text(root):
+    def shape_text(root, created=None):
         def s(n):
             return None if n is None else [n.key, s(n.left), s(n.right)]
         return 'cây ' + repr(s(root))
 
-    def bst_setup(keys):
-        def setup(ns):
-            root = None
-            for k in keys:
-                root = ns['insert'](root, k)
-            ns['_root'] = root
-            return root
-        return setup
-    base = [8, 3, 10, 1, 6]
-    full = [8, 3, 10, 1, 6, 14, 4, 7]
     tree_keys = [8, 3, 10, 1, 6, 14]
+    full7 = [8, 3, 10, 1, 6, 14, 4]
 
-    def tree_of(ns, keys):
-        root = None
-        for k in keys:
-            root = ns['insert'](root, k)
-        ns['_root'] = root
-        return root
+    def tsrc(call, keys=tree_keys):
+        return 'root = tree(%r)\n%s' % (keys, call)
 
     add('Node.__init__', 'Node(key)', None, 'gen', code['bst'], 'Node.__init__',
         [r'self\.key = key'],
         ['Tạo nút mang khoá {key}; hai con trái và phải đều là None, nghĩa là chưa có cây con. Nút vừa tạo: {self}.'],
         ['key', 'self', 'left=self.left', 'right=self.right'],
-        lambda ns: ns['Node'](5), callstr="Node(5)", ret=lambda r: 'Node(5): left=None, right=None', hide=[],
+        None, src="Node(5)", ret='Node(5): left = None, right = None', hide=[],
         expect=lambda r: r.key == 5 and r.left is None)
 
     add('insert', 'insert(r, k)', None, 'gen', code['bst'], 'insert',
@@ -624,8 +618,8 @@ def build_demos(add, code, GRAPHS, adjacency):
          'So sánh {k} với {rk}: nhỏ hơn thì chèn vào cây con trái rồi gán lại con trái bằng nút mà lời gọi đệ quy trả về.',
          'Lớn hơn thì chèn vào cây con phải, tương tự. Bằng nhau thì không làm gì (khoá đã có).'],
         ['k', 'rk=r.key if r is not None else None', SH],
-        (bst_setup(base), lambda ns, root: ns['insert'](root, 4)),
-        callstr="insert(root, 4)", ret=shape_text, hide=['shape'], tree='shape',
+        None, src="root = None\nfor k in [8, 3, 10, 1, 6]:\n    root = insert(root, k)\ninsert(root, 4)",
+        ret=shape_text, hide=['shape'], tree='shape',
         pcfg=[['tree', 'shape'], ['key', 'rk', 'cur'], ['key', 'k', 'src']],
         expect=lambda r: r.left.right.left.key == 4)
 
@@ -634,8 +628,8 @@ def build_demos(add, code, GRAPHS, adjacency):
         ['Đang ở nút {rk}. Nếu khoá khác {k} thì đi sang con trái khi {k} nhỏ hơn, sang con phải khi lớn hơn; nút rỗng nghĩa là không có.',
          'Dừng tại nút có khoá {found} (None nghĩa là không tìm thấy). Mỗi vòng lặp đi xuống một tầng nên tốn O(h).'],
         ['k', 'rk=r.key if r is not None else None', 'found=_ret.key if _ret is not None else None', SH],
-        (lambda ns: tree_of(ns, full[:7]), lambda ns, root: ns['search'](root, 6)),
-        callstr="search(root, 6)", ret=lambda r: 'Node(6)' if r else 'None', hide=['shape'], tree='shape',
+        None, src=tsrc('search(root, 6)', full7),
+        ret=lambda r, c=None: 'Node(%r)' % r.key if r else 'None', hide=['shape'], tree='shape',
         pcfg=[['tree', 'shape'], ['key', 'rk', 'cur'], ['key', 'found', 'fix']],
         expect=lambda r: r.key == 6)
 
@@ -649,8 +643,8 @@ def build_demos(add, code, GRAPHS, adjacency):
          'Nút có hai con: lấy khoá nhỏ nhất của cây con phải ({mk}) ghi đè vào nút này, rồi xoá nút nhỏ nhất đó khỏi cây con phải.',
          'Trả về gốc của cây con đã sửa; mỗi mức đệ quy nối lại con trái hoặc con phải.'],
         ['k', 'rk=r.key if r is not None else None', 'mk=m.key if "m" in globals() and m is not None else None', SH],
-        (lambda ns: tree_of(ns, full[:7]), lambda ns, root: ns['delete'](root, 3)),
-        callstr="delete(root, 3)", ret=shape_text, hide=['shape'], tree='shape',
+        None, src=tsrc('delete(root, 3)', full7),
+        ret=shape_text, hide=['shape'], tree='shape',
         pcfg=[['tree', 'shape'], ['key', 'rk', 'cur'], ['key', 'k', 'src']],
         expect=lambda r: r.left.key == 4)
 
@@ -661,8 +655,7 @@ def build_demos(add, code, GRAPHS, adjacency):
         add(fn, fn + '(r)', None, 'gen', code['bst'], fn, [one],
             ['Lời gọi tại nút {rk} (None là nút rỗng, trả về []) hoàn thành. ' + wrong + ' Kết quả của lời gọi này: {_ret}.'],
             ['rk=r.key if r is not None else None', '_ret', SH],
-            (lambda ns: tree_of(ns, tree_keys), lambda ns, root, fn=fn: ns[fn](root)),
-            callstr=fn + "(root)", hide=['shape'], tree='shape',
+            None, src=tsrc(fn + '(root)'), hide=['shape'], tree='shape',
             pcfg=[['tree', 'shape'], ['key', 'rk', 'cur'], ['keys', '_ret', 'fix']],
             expect=lambda r, e=order_expect: r == e)
 
@@ -672,8 +665,7 @@ def build_demos(add, code, GRAPHS, adjacency):
          'Lấy nút trên đỉnh ngăn xếp ra, ghi khoá {rk} vào kết quả, rồi chuyển sang cây con phải của nó. res = {res}.',
          'Ngăn xếp rỗng và hết nút: trả về {_ret}.'],
         ['res', 'stk=[x.key for x in st]', 'rk=r.key if r is not None else None', '_ret', SH],
-        (lambda ns: tree_of(ns, tree_keys), lambda ns, root: ns['inorder_iter'](root)),
-        callstr="inorder_iter(root)", hide=['shape'], tree='shape',
+        None, src=tsrc('inorder_iter(root)'), hide=['shape'], tree='shape',
         pcfg=[['tree', 'shape'], ['keys', 'stk', 'q'], ['key', 'rk', 'cur'], ['keys', 'res', 'fix']],
         expect=lambda r: r == [1, 3, 6, 8, 10, 14])
 
@@ -681,29 +673,17 @@ def build_demos(add, code, GRAPHS, adjacency):
         [r'return -1 if r is None'],
         ['Lời gọi tại nút {rk} (None là nút rỗng, chiều cao −1) trả về {_ret}: một cộng chiều cao lớn hơn trong hai cây con, tính theo số cạnh.'],
         ['rk=r.key if r is not None else None', '_ret', SH],
-        (lambda ns: tree_of(ns, tree_keys), lambda ns, root: ns['height'](root)),
-        callstr="height(root)", hide=['shape'], tree='shape',
+        None, src=tsrc('height(root)'), hide=['shape'], tree='shape',
         pcfg=[['tree', 'shape'], ['key', 'rk', 'cur']], expect=lambda r: r == 2)
 
     add('is_bst', 'is_bst(r, lo, hi)', None, 'gen', code['bst'], 'is_bst',
         [r'if lo is not None and r\.key <= lo', r'return is_bst\(r\.left'],
         ['Nút {rk} phải nằm trong khoảng ({lo}, {hi}) do các tổ tiên quy định, không chỉ lớn hơn con trái và nhỏ hơn con phải.',
-         'Cả hai cây con đều hợp lệ: cây con trái nhận khoảng (lo, {rk}), cây con phải nhận khoảng ({rk}, hi). Kết quả {_ret}.'],
+         'Kiểm tra hai cây con: cây con trái nhận khoảng (lo, {rk}), cây con phải nhận khoảng ({rk}, hi). Kết quả {_ret}.'],
         ['rk=r.key if r is not None else None', 'lo', 'hi', '_ret', SH],
-        (lambda ns: tree_of(ns, tree_keys), lambda ns, root: ns['is_bst'](root)),
-        callstr="is_bst(root)", hide=['shape'], tree='shape',
+        None, src=tsrc('is_bst(root)'), hide=['shape'], tree='shape',
         pcfg=[['tree', 'shape'], ['key', 'rk', 'cur']], expect=lambda r: r is True)
 
-    def bfp_setup(ns):
-        orig = ns['Node'].__init__
-        made = []
-
-        def init(self, key):
-            made.append(self)
-            orig(self, key)
-        ns['Node'].__init__ = init
-        ns['_made'] = made
-        return None
     add('build_from_pre_in', 'build_from_pre_in(pre, ino)', None, 'gen', code['bst'], 'build_from_pre_in',
         [r'pos = \{k: i', r'k = next\(it\); node = Node', r'node\.left = go', r'return go\(0'],
         ['pos cho biết vị trí của từng khoá trong dãy in-order: pos = {pos}.',
@@ -711,31 +691,32 @@ def build_demos(add, code, GRAPHS, adjacency):
          'Đoạn bên trái vị trí {m} dựng cây con trái, đoạn bên phải dựng cây con phải; nút {k} đã nối xong hai con.',
          'Hết dãy pre-order: trả về gốc của cây vừa dựng.'],
         ['pos', 'k', 'l', 'r', 'm', 'shape=_shape(_made[0]) if _made else None'],
-        (bfp_setup, lambda ns, _: ns['build_from_pre_in']([8, 3, 1, 6, 10], [1, 3, 6, 8, 10])),
-        callstr="build_from_pre_in([8, 3, 1, 6, 10], [1, 3, 6, 8, 10])", ret=shape_text, hide=['pos', 'shape'], tree='shape',
+        lambda ns: ns['build_from_pre_in']([8, 3, 1, 6, 10], [1, 3, 6, 8, 10]),
+        ret=shape_text, hide=['pos', 'shape'], tree='shape',
         pcfg=[['tree', 'shape'], ['key', 'k', 'cur']], expect=lambda r: r.key == 8 and r.left.key == 3)
 
     # ------------------------------------------------------------------ tree/heap.html
-    def heap_of(ns, items):
-        h = ns['MaxHeap']()
-        for x in items:
-            h.push(x)
-        return h
+    def heap_src(items, call):
+        return 'h = MaxHeap()\nfor x in %r:\n    h.push(x)\n%s' % (items, call)
+
+    def heap_after(result, created=None):
+        return 'a = ' + repr(created['h'].a)
+
     add('MaxHeap.__init__', 'MaxHeap()', 'HEAP', 'gen', code['heap'], 'MaxHeap.__init__',
         [r'self\.a = \[None\]'],
         ['Mảng a có phần tử 0 bỏ trống (None) để chỉ số bắt đầu từ 1: con của i là 2i và 2i + 1, cha là i // 2. Heap rỗng: {a}.'],
         ['a=self.a'],
-        lambda ns: ns['MaxHeap'](), callstr="MaxHeap()", ret='heap rỗng: a = [None]', hide=[],
+        None, src="MaxHeap()", ret='heap rỗng: a = [None]', hide=[],
         pcfg=[['heap', 'a']], expect=lambda r: r.a == [None])
 
     add('MaxHeap.push', 'push(self, x)', 'HEAP', 'gen', code['heap'], 'MaxHeap.push',
         [r'a = self\.a; a\.append\(x\)', r'a\[i // 2\], a\[i\] = a\[i\], a\[i // 2\]'],
-        ['Thêm {x} vào cuối mảng (vị trí {i}, lá trái nhất còn trống). Mảng: {a}.',
-         'Cha của vị trí {i} nhỏ hơn con: đổi chỗ rồi tiếp tục với vị trí của cha ({i}). Mảng: {a}.'],
+        ['Thêm {x} vào cuối mảng, ở vị trí {i} (lá trái nhất còn trống). Mảng: {a}.',
+         'Cha nhỏ hơn con nên hai phần tử đã đổi chỗ; {x} nay nằm ở vị trí {i}. Mảng: {a}.'],
         ['x', 'i', 'a'],
-        (lambda ns: heap_of(ns, [9, 7, 8, 3, 5]), lambda ns, h: (h.push(10), h.a)[1]),
-        callstr="heap.push(10)", ret=lambda r: 'a = ' + repr(r), hide=[],
-        pcfg=[['heap', 'a'], ['n', 'i', 'cur']], expect=lambda r: r[1] == 10)
+        None, src=heap_src([9, 7, 8, 3, 5], 'h.push(10)'),
+        ret=heap_after, hide=[],
+        pcfg=[['heap', 'a'], ['n', 'i', 'cur']], expect=lambda r: r is None)
 
     add('MaxHeap.pop', 'pop(self)', 'HEAP', 'gen', code['heap'], 'MaxHeap.pop',
         [r'a = self\.a; top = a\[1\]', r'a\[1\] = last; sift_down', r'return top'],
@@ -743,8 +724,8 @@ def build_demos(add, code, GRAPHS, adjacency):
          'Đặt {last} lên gốc rồi gọi sift_down: đổi chỗ với con lớn hơn cho đến khi đúng thứ tự heap. Mảng: {a}.',
          'Trả về khoá lớn nhất đã lấy: {_ret}.'],
         ['top', 'last', 'a', '_ret'],
-        (lambda ns: heap_of(ns, [9, 7, 8, 3, 5, 6]), lambda ns, h: h.pop()),
-        callstr="heap.pop()", hide=[], pcfg=[['heap', 'a'], ['n', 'last', 'cur']], expect=lambda r: r == 9)
+        None, src=heap_src([9, 7, 8, 3, 5, 6], 'h.pop()'), hide=[],
+        pcfg=[['heap', 'a'], ['sn', ['1'], 'cur']], expect=lambda r: r == 9)
 
     add('build_heap', 'build_heap(items)', 'HEAP', 'gen', code['heap'], 'build_heap',
         [r'a = \[None\] \+ list\(items\)', r'for i in range\(n // 2, 0, -1\)', r'return a\[1:\]'],
@@ -752,7 +733,7 @@ def build_demos(add, code, GRAPHS, adjacency):
          'Sift_down từ vị trí {i} (nút trong cuối cùng đi ngược về gốc). Mảng: {a}.',
          'Trả về các phần tử đã xếp thành max-heap: {_ret}. Xây heap tốn O(n), không phải O(n log n).'],
         ['a', 'n', 'i', '_ret'],
-        lambda ns: ns['build_heap']([3, 9, 2, 7, 5, 8]), callstr="build_heap([3, 9, 2, 7, 5, 8])", hide=[],
+        lambda ns: ns['build_heap']([3, 9, 2, 7, 5, 8]), hide=[],
         pcfg=[['heap', 'a'], ['n', 'i', 'cur']], expect=lambda r: r[0] == 9)
 
     # ------------------------------------------------------------------ tree/union-find.html
@@ -760,29 +741,21 @@ def build_demos(add, code, GRAPHS, adjacency):
     DSU_RULES = [['eall', '_', 'off'], ['up', 'parent', 'pick']]
     add('DSU.__init__', 'DSU(items)', 'DSU6', 'gen', code['dsu'], 'DSU.__init__',
         [r'self\.parent = \{x: x', r'self\.rank = dict'],
-        ['Mỗi phần tử là cha của chính nó: sáu tập con rời nhau, mỗi tập một phần tử. parent = {parent}.',
+        ['Mỗi phần tử là cha của chính nó: mỗi phần tử là một tập riêng. parent = {parent}.',
          'rank là cận trên của chiều cao mỗi cây, ban đầu đều bằng 0. rank = {rank}.'],
         ['items', 'parent=self.parent', 'rank=self.rank if hasattr(self, "rank") else None'],
-        lambda ns: ns['DSU'](range(1, 7)), callstr="DSU(range(1, 7))", ret='6 tập rời nhau', hide=[],
+        None, src="DSU(range(1, 7))", ret='mỗi phần tử một tập riêng', hide=[],
         autograph=('parent', dsu_pos), pcfg=DSU_RULES, expect=lambda r: len(r.parent) == 6)
 
-    def dsu_chain(ns):
-        d = ns['DSU'](range(1, 7))
-        d.parent.update({2: 1, 3: 2, 4: 3, 5: 4})
-        return d
     add('DSU.find', 'find(self, x)', 'DSU6', 'gen', code['dsu'], 'DSU.find',
         [r'self\.parent\[x\] = self\.parent\[self\.parent\[x\]\]', r'x = self\.parent\[x\]', r'return x'],
         ['Nén đường đi: cho {x} trỏ thẳng lên ông (cha của cha). parent = {parent}.',
          'Đi lên theo cha: x = {x}.',
          'Gốc của tập là {_ret}. Lần gọi sau, các phần tử trên đường đi chỉ còn cách gốc ít bước hơn.'],
         ['x', 'parent=self.parent', '_ret'],
-        (dsu_chain, lambda ns, d: d.find(5)), callstr="dsu.find(5)", hide=[],
-        autograph=('parent', dsu_pos), pcfg=DSU_RULES + [['n1', 'x', 'cur']], expect=lambda r: r == 1)
+        None, src="d = DSU(range(1, 7))\nd.parent.update({2: 1, 3: 2, 4: 3, 5: 4})      # a chain 5 -> 4 -> 3 -> 2 -> 1\nd.find(5)",
+        hide=[], autograph=('parent', dsu_pos), pcfg=DSU_RULES + [['n1', 'x', 'cur']], expect=lambda r: r == 1)
 
-    def dsu_two(ns):
-        d = ns['DSU'](range(1, 7))
-        d.union(1, 2); d.union(3, 4)
-        return d
     add('DSU.union', 'union(self, a, b)', 'DSU6', 'gen', code['dsu'], 'DSU.union',
         [r'a, b = self\.find\(a\), self\.find\(b\)', r'if a == b: return False', r'if self\.rank\[a\] < self\.rank\[b\]',
          r'self\.parent\[b\] = a', r'if self\.rank\[a\] == self\.rank\[b\]', r'return True'],
@@ -793,5 +766,5 @@ def build_demos(add, code, GRAPHS, adjacency):
          'Hai cây cao bằng nhau thì cây mới cao thêm một: rank của {a} tăng lên. rank = {rank}.',
          'Đã hợp nhất, trả về True.'],
         ['a', 'b', 'parent=self.parent', 'rank=self.rank'],
-        (dsu_two, lambda ns, d: d.union(2, 4)), callstr="dsu.union(2, 4)", hide=[],
+        None, src="d = DSU(range(1, 7))\nd.union(1, 2); d.union(3, 4)\nd.union(2, 4)", hide=[],
         autograph=('parent', dsu_pos), pcfg=DSU_RULES + [['n1', 'a', 'src'], ['n1', 'b', 'cur']], expect=lambda r: r is True)

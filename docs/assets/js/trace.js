@@ -11,6 +11,14 @@
   'use strict';
   var R = 17;
 
+  var ASSET = (document.currentScript && document.currentScript.src || '').replace(/js\/trace\.js.*$/, '');
+  function withLive(cb) {                      // the in-page editor (and Python) are only fetched when someone asks for them
+    if (window.LiveEditor) return cb();
+    var s = document.createElement('script');
+    s.src = ASSET + 'js/live.js';
+    s.onload = cb;
+    document.head.appendChild(s);
+  }
   function H(tag, cls, html, parent) {
     var e = document.createElement(tag);
     if (cls) e.className = cls;
@@ -66,10 +74,15 @@
    * Each painter turns the recorded variables of step i into node and edge classes.
    *   n: node classes, e: edge classes, nl: small labels under nodes, nt: replacement node text,
    *   el: replacement edge labels. */
+  /* Painter rules used when a program was edited and the demo has no rules of its own: they look for the names
+   * that the listings use for the same ideas. */
+  var AUTO_RULES = [['n', 'seen', 'fix'], ['n', 'visited', 'fix'], ['n', 'fixed', 'fix'], ['n', 'done', 'fix'], ['n', 'S', 'fix'],
+    ['n', 'comp', 'q'], ['n', 'q', 'q'], ['n', 'st', 'q'], ['n', 'stack', 'q'], ['n', 'frontier', 'q'],
+    ['nl', 'dist'], ['par', 'par', 'pick'], ['par', 'parent', 'pick'], ['n', 'u', 'cur']];
   var PAINT = {
     /* Generic painter driven by the rules in T.pcfg (see tools/demo_specs.py). */
     gen: function (c) {
-      var n = {}, e = {}, nl = {}, nt = {}, slot = {}, cfg = c.T.pcfg || [];
+      var n = {}, e = {}, nl = {}, nt = {}, slot = {}, cfg = c.T.pcfg || AUTO_RULES;
       function id(x) { return Array.isArray(x) ? '(' + x.map(id).join(', ') + (x.length === 1 ? ',' : '') + ')' : String(x); }
       function nodesOf(v) {                       // a node, a list or set of nodes, or a dict
         if (v == null) return [];
@@ -511,7 +524,7 @@
     this.ids.forEach(function (id) {
       var n = self.nodes[id], p = self.G.nodes[id];
       if (n.sub === '') return;
-      c.globalAlpha = n.alpha; c.font = '700 12px ' + self.mono;
+      c.globalAlpha = n.alpha; c.font = '700 13px ' + self.mono;
       c.lineWidth = 4; c.strokeStyle = css(P.bg); c.strokeText(n.sub, p[0], p[1] + R + 12);
       c.fillStyle = css(P.hot); c.fillText(n.sub, p[0], p[1] + R + 12); c.globalAlpha = 1;
     });
@@ -655,6 +668,8 @@
         b.addEventListener('click', function () { self.load(id); });
       });
     }
+    this.edHost = H('div', 'live-host', null, this.body);     // the editor lives here, outside the part that load() rebuilds
+    this.liveT = {}; this.edit = {};
     this.main = H('div', 'trace-main', null, this.body);
     this.load(ids[0]);
   }
@@ -664,11 +679,14 @@
     if (this.cg) { this.cg.destroy(); this.cg = null; }
     if (this.ro) { this.ro.disconnect(); this.ro = null; }
     this.fname = null;
-    this.id = id; this.T = window.TRACES[id]; this.G = window.GRAPHS[this.T.graph]; this.i = 0; this.shown = -1;
+    this.id = id; this.base = window.TRACES[id]; this.T = this.liveT[id] || this.base;
+    this.G = this.T.gobj !== undefined ? this.T.gobj : window.GRAPHS[this.T.graph]; this.i = 0; this.shown = -1;
     if (this.tabs) [].forEach.call(this.tabs.children, function (b) { b.classList.toggle('on', b.dataset.id === id); });
     this.main.innerHTML = '';
     this.buildCode(); this.buildControls(); this.buildView();
+    if (window.LiveEditor) window.LiveEditor.sync(this);
     this.go(0);
+    if (window.LiveEditor) window.LiveEditor.afterLoad(this);
   };
 
   Viewer.prototype.buildCode = function () {
@@ -676,7 +694,11 @@
     T.marks.forEach(function (m, k) { markOf[m.line] = { mark: m.mark, k: k }; });
     this.badges = {};
     var box = H('div', 'trace-code', null, this.main);
-    if (T.call) H('div', 'trace-call', '<span class="pr">&gt;&gt;&gt;</span> <code>' + esc(T.call) + '</code><br><span class="rv">' + esc(T.ret || '') + '</span>', box);
+    if (T.call) {
+      var cb = H('div', 'trace-call', '<span class="pr">&gt;&gt;&gt;</span> <code>' + esc(T.call) + '</code><br><span class="rv">' + esc(T.ret || '') + '</span>', box);
+      if (T.src) H('details', 'trace-input', '<summary>Đầu vào</summary><pre>' + esc(T.src) + '</pre>', cb);
+      if (this.liveT[this.id]) H('span', 'trace-edited', 'Đã chỉnh sửa. Bấm Khôi phục trong khung chỉnh sửa để quay lại bản gốc.', cb);
+    }
     var pre = H('pre', null, null, box), code = H('code', 'language-python hljs', null, pre);
     this.lines = [];
     T.code.split('\n').forEach(function (src, off) {
@@ -684,7 +706,7 @@
       self.lines.push(ln);
       var mk = markOf[off + 1];
       if (mk) {
-        var b = H('span', 'step-marker', 'L' + (mk.mark + 1), ln);
+        var b = H('span', 'step-marker', 'L' + (T.dyn ? off + 1 : mk.mark + 1), ln);
         b.title = 'Show the state after this line';
         b.addEventListener('click', function () {
           var j = self.T.steps.findIndex(function (s, x) { return s.m === mk.mark && x >= self.i; });
@@ -694,7 +716,11 @@
         self.badges[mk.mark] = { badge: b, line: ln };
       }
     });
-    if (window.addButtons) window.addButtons(pre, function () { return T.code; });
+    if (window.addButtons) window.addButtons(pre, function () { return T.code; }, function (btns) {
+      var e = H('button', 'edit-button', null, btns);        // next to Copy: nothing is editable until this is pressed
+      e.type = 'button'; e.title = 'Edit the code and the input, then run it'; e.setAttribute('aria-label', 'Edit and run');
+      e.addEventListener('click', function () { self.openEditor(); });
+    });
   };
 
   Viewer.prototype.buildControls = function () {
@@ -711,6 +737,8 @@
     this.range.addEventListener('input', function () { self.stop(); self.go(+self.range.value); });
     H('span', 'lg', '<i class="r">&#9654;</i> just ran &nbsp;<i class="g">&#9654;</i> next', c);
     this.cnt = H('span', 'cnt', '', c);
+    var ed = mk('Sửa và chạy', 'Edit the code and the input, then run it', function () { self.openEditor(); });
+    ed.classList.add('edit-open');
   };
 
   Viewer.prototype.buildView = function () {
@@ -718,6 +746,8 @@
     if (this.G) {
       var gw = H('div', 'trace-graph', null, view);
       this.cg = new CanvasGraph(gw, this.G, 'Graph illustration: ' + this.T.title);
+      var vb = (this.T.pcfg || []).filter(function (r) { return r[0] === 'vbox'; })[0];
+      this.vbox = vb ? { rule: vb, el: H('div', 'trace-vbox', null, gw) } : null;     // a table that lists a value for every vertex
     }
     var side = H('div', 'trace-side', null, view);
     this.now = H('div', 'trace-now', null, side);
@@ -736,6 +766,7 @@
 
   Viewer.prototype.caption = function (i) {
     var s = this.T.steps[i], text = this.T.caps[s.m] || '';
+    if (this.T.dyn) return esc(text);
     return esc(text).replace(/\{(\w+)\}/g, function (_, name) { return s.vars[name] ? '<code>' + esc(fmt(s.vars[name], true)) + '</code>' : '?'; });
   };
 
@@ -765,7 +796,33 @@
       V: function (name) { return st.vars[name] ? nat(st.vars[name]) : undefined; },
       at: function (k, name) { var v = T.steps[k].vars[name]; return v ? nat(v) : undefined; }
     };
-    this.cg.set(PAINT[T.paint](ctx), forward, first);
+    var P;
+    try { P = PAINT[T.dyn ? 'gen' : T.paint](ctx) || {}; } catch (err) { P = {}; }      // an edited program may hold anything
+    var nodes = this.G.nodes;
+    ['n', 'nl', 'nt'].forEach(function (k) {
+      if (!P[k]) return;
+      Object.keys(P[k]).forEach(function (id) { if (!(id in nodes)) delete P[k][id]; });
+    });
+    this.cg.set(P, forward, first);
+    if (this.vbox) this.paintBox(ctx);
+  };
+
+  Viewer.prototype.paintBox = function (ctx) {
+    var r = this.vbox.rule, el = this.vbox.el, now = ctx.V(r[1]), before = this.i ? ctx.at(this.i - 1, r[1]) : null, keys;
+    if (!now || typeof now !== 'object') { el.hidden = true; return; }
+    el.hidden = false;
+    keys = Object.keys(now).sort();
+    var rows = keys.map(function (k) {
+      var ch = before && String(before[k]) !== String(now[k]);
+      return '<tr' + (ch ? ' class="chg"' : '') + '><th scope="row">' + esc(k) + '</th><td>' + esc(now[k]) + '</td></tr>';
+    }).join('');
+    el.innerHTML = '<table><caption>' + esc(r[2]) + '</caption><thead><tr><th scope="col">Đỉnh</th><th scope="col">' + esc(r[3]) + '</th></tr></thead><tbody>' + rows + '</tbody></table>';
+  };
+
+  Viewer.prototype.openEditor = function () {
+    var self = this;
+    this.stop();
+    withLive(function () { window.LiveEditor.open(self); });
   };
 
   Viewer.prototype.toggle = function () {
