@@ -69,6 +69,7 @@ với $dp[\{0\}][0]=0$, và đáp án là $\min_{u}\bigl(dp[V][u]+w(u,0)\bigr)$.
 
 <h2>Cài đặt</h2>
 <figure class="listing" id="listing-5-1"><pre><code data-code="ham"></code></pre><figcaption><span class="caption"><a class="caption-label" href="#listing-5-1">Đoạn mã 5-1</a>: TSP vét cạn, Held–Karp, quay lui tìm chu trình Hamilton và điều kiện Ore</span></figcaption></figure>
+<figure class="fig trace demo" data-trace="tsp_brute,held_karp,hamilton_cycle,ore_condition"><figcaption><span class="caption">Chạy thử từng hàm của Đoạn mã 5-1: mỗi thẻ là một lời gọi thật với đầu vào nhỏ.</span></figcaption></figure>
 <div class="note"><h4 class="note-title">Lỗi thường gặp</h4>
 <ul>
 <li>Nhầm đường đi Hamilton (qua mọi đỉnh) với đường đi Euler (qua mọi cạnh).</li>

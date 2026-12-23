@@ -67,6 +67,48 @@
    *   n: node classes, e: edge classes, nl: small labels under nodes, nt: replacement node text,
    *   el: replacement edge labels. */
   var PAINT = {
+    /* Generic painter driven by the rules in T.pcfg (see tools/demo_specs.py). */
+    gen: function (c) {
+      var n = {}, e = {}, nl = {}, nt = {}, slot = {}, cfg = c.T.pcfg || [];
+      function id(x) { return Array.isArray(x) ? '(' + x.map(id).join(', ') + (x.length === 1 ? ',' : '') + ')' : String(x); }
+      function nodesOf(v) {                       // a node, a list or set of nodes, or a dict
+        if (v == null) return [];
+        if (Array.isArray(v)) {
+          return v.map(id);
+        }
+        if (typeof v === 'object') return Object.keys(v).filter(function (k) { return v[k] !== null; });
+        return [id(v)];
+      }
+      cfg.forEach(function (r) {
+        var kind = r[0], v = kind === 'sn' ? r[1] : c.V(r[1]);
+        if (kind === 'sn') r[1].forEach(function (x) { n[x] = r[2]; });
+        else if (kind === 'n') nodesOf(v).forEach(function (x) { n[x] = r[2]; });
+        else if (kind === 'n1') { if (v != null) n[id(v)] = r[2]; }
+        else if (kind === 'nl') { for (var k in (v || {})) nl[k] = fin(v[k]); }
+        else if (kind === 'groups') (v || []).forEach(function (g, gi) { g.forEach(function (x) { n[id(x)] = r[2][gi % r[2].length]; }); });
+        else if (kind === 'e') (v || []).forEach(function (p) { setEdge(e, edgeIdx(c.G, id(p[0]), id(p[1]), p.length > 2 ? p[2] : undefined), r[2]); });
+        else if (kind === 'par') { for (var q in (v || {})) if (v[q] !== null) setEdge(e, edgeIdx(c.G, id(v[q]), q), r[2]); }
+        else if (kind === 'eall') c.G.edges.forEach(function (_, k) { e[k] = r[2]; });
+        else if (kind === 'up') { for (var w in (v || {})) if (id(v[w]) !== w) setEdge(e, edgeIdx(c.G, w, id(v[w])), r[2]); }
+        else if (kind === 'tree') {               // nested [key, left, right]; slots missing from this snapshot are hidden
+          var present = {};
+          (function walk(s, p) { if (!s) return; present['r' + p] = 1; slot['r' + p] = s[0]; nt['r' + p] = s[0]; walk(s[1], p + 'L'); walk(s[2], p + 'R'); })(v, '');
+          Object.keys(c.G.nodes).forEach(function (x) { n[x] = present[x] ? '' : 'off'; if (!present[x]) nt[x] = ''; });
+          c.G.edges.forEach(function (ed, k) { e[k] = present[ed.u] && present[ed.v] ? '' : 'off'; });
+        }
+        else if (kind === 'key' || kind === 'keys') {
+          var want = kind === 'key' ? (v == null ? [] : [v]) : (v || []);
+          for (var sl in slot) if (want.indexOf(slot[sl]) >= 0) n[sl] = r[2];
+        }
+        else if (kind === 'heap') {               // 1-indexed array, a[0] unused; nodes beyond the end are hidden
+          var len = (v || []).length;
+          Object.keys(c.G.nodes).forEach(function (x) { n[x] = +x < len ? '' : 'off'; nt[x] = +x < len ? v[+x] : ''; });
+          c.G.edges.forEach(function (ed, k) { e[k] = +ed.v < len ? '' : 'off'; });
+        }
+        else if (kind === 'chain') for (var i = 0; v && i + 1 < v.length; i++) setEdge(e, edgeIdx(c.G, id(v[i]), id(v[i + 1])), r[2]);
+      });
+      return { n: n, e: e, nl: nl, nt: nt };
+    },
     bfs: function (c) {
       var dist = c.V('dist') || {}, par = c.V('par') || {}, q = c.V('q') || [], u = c.V('u'), n = {}, e = {}, nl = {};
       for (var v in dist) if (dist[v] !== null) { n[v] = q.indexOf(v) >= 0 ? 'q' : 'fix'; nl[v] = dist[v]; }
@@ -302,7 +344,8 @@
     q: function (P) { return { fill: P.soft, stroke: P.links, text: P.fg, sw: 3, alpha: 1 }; },
     seen: function (P) { return { fill: P.soft, stroke: P.ok, text: P.fg, sw: 3, alpha: 1 }; },
     src: function (P) { return { fill: P.bg, stroke: P.ok, text: P.fg, sw: 4, alpha: 1 }; },
-    gone: function (P) { return { fill: P.bg, stroke: P.fg, text: P.fg, sw: 2, alpha: .15 }; }
+    gone: function (P) { return { fill: P.bg, stroke: P.fg, text: P.fg, sw: 2, alpha: .15 }; },
+    off: function (P) { return { fill: P.bg, stroke: P.bg, text: P.bg, sw: 0, alpha: 0 }; }
   };
   var EDGE_STYLE = {
     '': function (P) { return { col: P.muted, w: 2, a: 1 }; },
@@ -310,7 +353,8 @@
     path: function (P) { return { col: P.links, w: 5, a: 1 }; },
     cand: function (P) { return { col: P.hot, w: 3, a: 1 }; },
     rej: function (P) { return { col: P.bad, w: 2, a: .6 }; },
-    dim: function (P) { return { col: P.muted, w: 2, a: .22 }; }
+    dim: function (P) { return { col: P.muted, w: 2, a: .22 }; },
+    off: function (P) { return { col: P.muted, w: 0, a: 0 }; }
   };
 
   /* Targets for the current palette; the drawn values chase them a little each frame. */
@@ -631,7 +675,9 @@
     var T = this.T, markOf = {}, self = this;
     T.marks.forEach(function (m, k) { markOf[m.line] = { mark: m.mark, k: k }; });
     this.badges = {};
-    var box = H('div', 'trace-code', null, this.main), pre = H('pre', null, null, box), code = H('code', 'language-python hljs', null, pre);
+    var box = H('div', 'trace-code', null, this.main);
+    if (T.call) H('div', 'trace-call', '<span class="pr">&gt;&gt;&gt;</span> <code>' + esc(T.call) + '</code><br><span class="rv">' + esc(T.ret || '') + '</span>', box);
+    var pre = H('pre', null, null, box), code = H('code', 'language-python hljs', null, pre);
     this.lines = [];
     T.code.split('\n').forEach(function (src, off) {
       var ln = H('span', 'tl', (window.hljs ? window.hljs.highlight('python', src, true).value : esc(src)) || ' ', code);

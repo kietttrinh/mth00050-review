@@ -66,6 +66,7 @@
 <h2>Cài đặt</h2>
 <p>Hàm <code>max_flow</code> dưới đây dùng chung cho Ford–Fulkerson và Edmonds–Karp; tham số <code>bfs=False</code> chọn duyệt kiểu ngăn xếp.</p>
 <figure class="listing" id="listing-8-1"><pre><code data-code="flow"></code></pre><figcaption><span class="caption"><a class="caption-label" href="#listing-8-1">Đoạn mã 8-1</a>: Luồng cực đại, lát cắt cực tiểu và ghép cặp trên đồ thị hai phía</span></figcaption></figure>
+<figure class="fig trace demo" data-trace="min_cut,max_matching"><figcaption><span class="caption">Chạy thử từng hàm của Đoạn mã 8-1: mỗi thẻ là một lời gọi thật với đầu vào nhỏ.</span></figcaption></figure>
 <div class="note"><h4 class="note-title">Giải thích mã</h4>
 <ul>
 <li><code>capacity[u][v]</code> là dict hai tầng; đỉnh có thể là số, chuỗi hay tuple. Hàm không sửa <code>capacity</code> mà làm việc trên bản sao <code>res</code>.</li>

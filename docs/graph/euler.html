@@ -85,6 +85,7 @@
 <h2>Kiểm tra điều kiện</h2>
 <p>Trước khi chạy bất kỳ thuật toán nào, ta kiểm tra điều kiện của định lý. Hàm <code>euler_kind</code> trả về <code>'circuit'</code>, <code>'path'</code> hoặc <code>None</code>.</p>
 <figure class="listing" id="listing-4-1"><pre><code data-code="euler_check"></code></pre><figcaption><span class="caption"><a class="caption-label" href="#listing-4-1">Đoạn mã 4-1</a>: Kiểm tra điều kiện Euler cho đồ thị vô hướng và có hướng</span></figcaption></figure>
+<figure class="fig trace demo" data-trace="euler_kind,euler_kind_directed"><figcaption><span class="caption">Chạy thử từng hàm của Đoạn mã 4-1: mỗi thẻ là một lời gọi thật với đầu vào nhỏ.</span></figcaption></figure>
 <div class="note"><h4 class="note-title">Giải thích mã</h4>
 <ul>
 <li>Danh sách kề của đồ thị vô hướng chứa mỗi cạnh hai lần (và khuyên hai lần trong cùng một danh sách), nên <code>len(graph[v])</code> chính là bậc theo quy ước.</li>

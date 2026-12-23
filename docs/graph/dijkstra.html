@@ -85,6 +85,7 @@ print(dist['a'])    # prints 2, but the path s -> b -> a has length 1</code></pr
 
 <h2>Cài đặt</h2>
 <figure class="listing" id="listing-3-1"><pre><code data-code="dijkstra"></code></pre><figcaption><span class="caption"><a class="caption-label" href="#listing-3-1">Đoạn mã 3-1</a>: Dijkstra bằng heap và bản $O(n^2)$ in từng bước khớp với bảng trên lớp</span></figcaption></figure>
+<figure class="fig trace demo" data-trace="dijkstra_table,to_none"><figcaption><span class="caption">Chạy thử từng hàm của Đoạn mã 3-1: mỗi thẻ là một lời gọi thật với đầu vào nhỏ.</span></figcaption></figure>
 <div class="note"><h4 class="note-title">Giải thích mã</h4>
 <ul>
 <li>Heap chứa bộ ba <code>(khoảng_cách, bộ_đếm, đỉnh)</code>. Bộ đếm phá hòa nên Python không bao giờ phải so sánh hai đỉnh với nhau, tránh <code>TypeError</code> khi đỉnh có kiểu không so sánh được.</li>

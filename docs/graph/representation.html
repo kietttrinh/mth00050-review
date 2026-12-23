@@ -89,6 +89,7 @@ D H</textarea>
 <h2>Cài đặt</h2>
 <p>Đề thi cho đỉnh là chuỗi hoặc số bất kỳ, nên mọi biểu diễn dưới đây dùng dict với đỉnh là khóa. Khi cần ma trận, ta đánh số tạm các đỉnh bằng <code>enumerate</code> rồi ánh xạ ngược lại.</p>
 <figure class="listing" id="listing-1-1"><pre><code data-code="repr"></code></pre><figcaption><span class="caption"><a class="caption-label" href="#listing-1-1">Đoạn mã 1-1</a>: Chuyển đổi giữa các biểu diễn, bậc, lũy thừa ma trận và kiểm tra hai phía</span></figcaption></figure>
+<figure class="fig trace demo" data-trace="edges_to_adj,adj_to_edges,to_matrix,from_matrix,degrees,handshake_ok,mat_mul,count_walks,is_bipartite"><figcaption><span class="caption">Chạy thử từng hàm của Đoạn mã 1-1: mỗi thẻ là một lời gọi thật với đầu vào nhỏ.</span></figcaption></figure>
 <div class="note"><h4 class="note-title">Giải thích mã</h4>
 <ul>
 <li><code>edges_to_adj</code> thêm cả hai chiều cho cạnh vô hướng; khuyên $u=v$ xuất hiện hai lần trong <code>adj[u]</code> nên đóng góp $2$ vào bậc, khớp với quy ước ở trên.</li>

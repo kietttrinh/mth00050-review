@@ -67,6 +67,7 @@
 
 <h2>Cài đặt</h2>
 <figure class="listing" id="listing-6-2"><pre><code data-code="heap"></code></pre><figcaption><span class="caption"><a class="caption-label" href="#listing-6-2">Đoạn mã 6-2</a>: Max-heap tự cài đặt và build_heap</span></figcaption></figure>
+<figure class="fig trace demo" data-trace="Node.__init__,MaxHeap.push,MaxHeap.pop,build_heap"><figcaption><span class="caption">Chạy thử từng hàm của Đoạn mã 6-2: mỗi thẻ là một lời gọi thật với đầu vào nhỏ.</span></figcaption></figure>
 <div class="note"><h4 class="note-title">So với thư viện</h4>
 <p>Thư viện <code>heapq</code> của Python chỉ cài đặt min-heap trên <code>list</code> đánh số từ $0$ (con của $i$ là $2i+1$ và $2i+2$). Để có max-heap, đẩy các giá trị đã đổi dấu; trong Dijkstra và Prim, khóa là cặp (khoảng cách, đỉnh) nên không cần đổi dấu.</p></div>
 <div class="jumps" data-ex="ex-heap"></div>

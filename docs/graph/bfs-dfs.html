@@ -94,6 +94,7 @@
 
 <h2>Cài đặt</h2>
 <figure class="listing" id="listing-2-1"><pre><code data-code="bfs"></code></pre><figcaption><span class="caption"><a class="caption-label" href="#listing-2-1">Đoạn mã 2-1</a>: BFS, DFS (lặp và đệ quy), truy vết đường đi, thành phần liên thông và BFS trên lưới</span></figcaption></figure>
+<figure class="fig trace demo" data-trace="get_path,dfs_rec,components,bfs_grid"><figcaption><span class="caption">Chạy thử từng hàm của Đoạn mã 2-1: mỗi thẻ là một lời gọi thật với đầu vào nhỏ.</span></figcaption></figure>
 <div class="note"><h4 class="note-title">Giải thích mã</h4>
 <ul>
 <li><code>dist</code> và <code>par</code> được khởi tạo bằng <code>dict.fromkeys(graph)</code>, tức mọi giá trị là <code>None</code>; điều kiện <code>dist[v] is None</code> nghĩa là “chưa thăm”. Không dùng <code>if not dist[v]</code> vì khoảng cách $0$ cũng có giá trị sai.</li>

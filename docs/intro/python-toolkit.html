@@ -70,6 +70,7 @@
 <h2>Mã minh họa</h2>
 <p>Đoạn mã dưới đây gom các thao tác nền tảng: ba dạng đỉnh, chuyển đổi giữa các dạng dữ liệu vào, và khởi tạo các mảng khoảng cách. Phần chú thích cuối mỗi dòng giải thích lý do chọn cách viết.</p>
 <figure class="listing" id="listing-0-1"><pre><code data-code="toolkit"></code></pre><figcaption><span class="caption"><a class="caption-label" href="#listing-0-1">Đoạn mã 0-1</a>: Các thao tác nền tảng với dict</span></figcaption></figure>
+<figure class="fig trace demo" data-trace="normalize,sort_key,vertices_of"><figcaption><span class="caption">Chạy thử từng hàm của Đoạn mã 0-1: mỗi thẻ là một lời gọi thật với đầu vào nhỏ.</span></figcaption></figure>
 
 <h2>Vì sao dùng dict thay cho mảng</h2>
 <p>Nhiều tài liệu viết thuật toán đồ thị với mảng: <code>dist = [INF] * n</code>, <code>adj = [[] for _ in range(n)]</code>. Cách viết đó ngầm giả định đỉnh là các số nguyên $0,1,\dots,n-1$. Đề thi thường không cho như vậy: đỉnh có thể là chuỗi (<code>'s'</code>, <code>'a'</code>), số bắt đầu từ $1$, số cách quãng (<code>10</code>, <code>20</code>), hoặc tuple (tọa độ trên lưới). <b>Dict nhận mọi giá trị hashable làm khóa</b>, nên cùng một đoạn mã chạy đúng với tất cả các trường hợp trên, và không cần đổi gì khi đề đổi cách đặt tên đỉnh.</p>
@@ -96,6 +97,7 @@ for u in graph: adj[u] = graph[u]               # IndexError at u = 4</code></pr
 <h3>Khi nào vẫn cần chỉ số</h3>
 <p>Có ba trường hợp mà chỉ số nguyên thật sự cần: nhân ma trận kề (đếm đường đi độ dài $k$), quy hoạch động theo tập con bằng bitmask (Held–Karp), và heap cài trên mảng. Khi đó <b>không chuyển cả đồ thị sang mảng từ đầu</b>; chỉ đánh số tạm các đỉnh, tính trên chỉ số, rồi dịch kết quả về đỉnh gốc. Hai hàm dưới đây làm đúng việc đó. Chúng dùng <code>normalize</code> và <code>sort_key</code> của <a href="#listing-0-1">Đoạn mã 0-1</a>, nên đỉnh lẫn số và chuỗi vẫn sắp xếp được.</p>
 <figure class="listing" id="listing-0-2"><pre><code data-code="relabel"></code></pre><figcaption><span class="caption"><a class="caption-label" href="#listing-0-2">Đoạn mã 0-2</a>: Đánh số tạm các đỉnh và dịch kết quả về đỉnh gốc</span></figcaption></figure>
+<figure class="fig trace demo" data-trace="compact,restore"><figcaption><span class="caption">Chạy thử từng hàm của Đoạn mã 0-2: mỗi thẻ là một lời gọi thật với đầu vào nhỏ.</span></figcaption></figure>
 <p>Ví dụ: chạy BFS bằng mảng trên đồ thị có đỉnh chuỗi rồi dịch về đỉnh gốc cho đúng kết quả của bản dict (<code>None</code> cho đỉnh cô lập <code>'z'</code>).</p>
 <pre><code>def bfs_on_arrays(adj, s, n):                   # a BFS written for vertices 0..n-1
     dist = [None] * n; dist[s] = 0; q = deque([s])

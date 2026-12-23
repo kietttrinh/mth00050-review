@@ -74,6 +74,7 @@
 <h2>Cài đặt</h2>
 <p>Cách kiểm tra đơn giản nhất cho cầu và đỉnh cắt là thử bỏ từng đối tượng rồi đếm lại số thành phần liên thông. Thời gian là $O\bigl(m(n+m)\bigr)$ cho cầu và $O\bigl(n(n+m)\bigr)$ cho đỉnh cắt, đủ cho các đồ thị cỡ vừa. Thuật toán Tarjan dựa trên DFS đạt $O(n+m)$ nhưng nằm ngoài phạm vi môn học.</p>
 <figure class="listing" id="listing-1-2"><pre><code data-code="special"></code></pre><figcaption><span class="caption"><a class="caption-label" href="#listing-1-2">Đoạn mã 1-2</a>: Nhận dạng đồ thị đặc biệt, tìm cầu và đỉnh cắt</span></figcaption></figure>
+<figure class="fig trace demo" data-trace="two_coloring,is_complete,is_cycle_graph,is_complete_bipartite,count_components,DSU.find,find_bridges,find_cut_vertices"><figcaption><span class="caption">Chạy thử từng hàm của Đoạn mã 1-2: mỗi thẻ là một lời gọi thật với đầu vào nhỏ.</span></figcaption></figure>
 <div class="note"><h4 class="note-title">Giải thích mã</h4>
 <ul>
 <li><code>two_coloring</code> tô màu xen kẽ bằng BFS; gặp cạnh nối hai đỉnh cùng màu tức là có chu trình lẻ, đồ thị không hai phía.</li>

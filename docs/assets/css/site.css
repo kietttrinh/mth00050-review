@@ -253,3 +253,10 @@ svg.pt-arrows polygon { fill: var(--links); }
 @media (prefers-reduced-motion: reduce) { * { animation: none !important; transition: none !important; } }
 table.pt-vars tr:nth-child(n), table.pt-dict tr:nth-child(n) { background: transparent; }
 #lab > p.tiny { margin: 0; padding: 8px 12px; border-top: 1px dashed var(--icons); }
+
+/* Demo call shown above the code of a step viewer: the call that was really executed and what it returned. */
+.trace-call { margin: 0 0 .5em; padding: .5em .8em; font-family: var(--mono-font); font-size: .85em; background: var(--quote-bg); border-block: .1em solid var(--quote-border); overflow-wrap: anywhere; }
+.trace-call code { background: transparent; padding: 0; }
+.trace-call .pr { color: var(--muted); user-select: none; }
+.trace-call .rv { color: var(--fg); font-weight: 600; }
+.trace-call .rv::before { content: "→ "; color: var(--muted); font-weight: 400; }

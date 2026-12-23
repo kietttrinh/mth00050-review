@@ -74,6 +74,7 @@ Thuật toán luồng chuẩn không giải được trực tiếp, vì nó ch�
 </ul>
 <p>Hàm dưới đây dùng BFS trên các trạng thái này (nên vẫn là Edmonds–Karp), lấy $b$ là giá trị nhỏ nhất của bốn loại sức chứa thặng dư dọc đường, rồi cập nhật theo loại bước đi. Nó không sửa <code>capacity</code> và trả về giá trị luồng, luồng trên từng cung và $\text{through}$.</p>
 <figure class="listing" id="listing-8-2"><pre><code data-code="flow_node_search"></code></pre><figcaption><span class="caption"><a class="caption-label" href="#listing-8-2">Đoạn mã 8-2</a>: Luồng cực đại với sức chứa trên đỉnh bằng cách sửa bước tìm đường</span></figcaption></figure>
+<figure class="fig trace demo" data-trace="max_flow_node_search"><figcaption><span class="caption">Chạy thử từng hàm của Đoạn mã 8-2: mỗi thẻ là một lời gọi thật với đầu vào nhỏ.</span></figcaption></figure>
 <div class="note"><h4 class="note-title">Hai cách thực chất là một</h4>
 <p>Các trạng thái $(v,\text{in})$, $(v,\text{out})$ của phép tìm kiếm chính là hai đỉnh của đồ thị đã tách ở Cách 2, và $c(v)-\text{through}(v)$ chính là sức chứa thặng dư của cung nội bộ. Cách 1 làm điều đó ngay trong lúc tìm đường mà không dựng đồ thị mới; vì vậy hai hàm luôn cho cùng giá trị luồng.</p></div>
 
@@ -105,6 +106,7 @@ Thuật toán luồng chuẩn không giải được trực tiếp, vì nó ch�
 </svg><figcaption><span class="caption"><a class="caption-label" href="#figure-8-3">Hình 8-3</a>: Tách đỉnh $v$: mọi cung vào $v$ trỏ tới $v_{\text{in}}$, mọi cung ra xuất phát từ $v_{\text{out}}$, và cung giữa hai đỉnh mới mang sức chứa $c(v)$.</span></figcaption></figure>
 <p>Đoạn mã dưới đây thực hiện phép biến đổi rồi gọi lại <code>max_flow</code> của Đoạn mã 8-1. Đỉnh được đặt tên là cặp <code>(v, 'in')</code> và <code>(v, 'out')</code>, nên kiểu của đỉnh gốc không ảnh hưởng. Hàm <code>bottleneck_vertices</code> cho biết đỉnh nào nằm trong lát cắt cực tiểu, tức đỉnh nào thực sự giới hạn luồng.</p>
 <figure class="listing" id="listing-8-3"><pre><code data-code="flow_node"></code></pre><figcaption><span class="caption"><a class="caption-label" href="#listing-8-3">Đoạn mã 8-3</a>: Luồng cực đại với sức chứa trên đỉnh bằng cách tách đỉnh</span></figcaption></figure>
+<figure class="fig trace demo" data-trace="max_flow_node_cap,bottleneck_vertices"><figcaption><span class="caption">Chạy thử từng hàm của Đoạn mã 8-3: mỗi thẻ là một lời gọi thật với đầu vào nhỏ.</span></figcaption></figure>
 <p>Ví dụ (cả hai hàm cho cùng kết quả): mạng dùng ở trên với $c(a)=5$ và $c(b)=7$. Tổng luồng ra khỏi $\{a,b\}$ không thể vượt quá $5+7=12$, và $12$ đạt được ($s\to a\to t$ năm đơn vị, $s\to b\to t$ bảy đơn vị), nên kết quả là $12$ thay vì $18$ và lát cắt cực tiểu gồm hai cung nội bộ của $a$ và $b$. Nếu chỉ $a$ bị giới hạn ở mức $3$, đỉnh $b$ vẫn nhận tối đa $10$, nên kết quả là $13$ và chỉ $a$ nằm trong lát cắt.</p>
 <pre><code>cap = {'s': {'a': 10, 'b': 10}, 'a': {'b': 2, 't': 8}, 'b': {'t': 10}, 't': {}}
 flow, res = max_flow_node_cap(cap, {'a': 5, 'b': 7}, 's', 't')

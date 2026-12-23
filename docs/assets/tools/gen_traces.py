@@ -17,6 +17,7 @@ Requires Python 3.8 or later; the output is deterministic.
 import collections
 import heapq
 import json
+import os
 import pathlib
 import re
 import sys
@@ -127,7 +128,7 @@ TRACE_ONLY = {
     if kind == 'post': order.append(r.key)''',
 }
 
-PRELUDE = 'import heapq\nfrom collections import deque, defaultdict\nfrom itertools import count\nINF = float("inf")\n'
+PRELUDE = "import heapq\nfrom collections import deque, defaultdict\nfrom itertools import count, permutations, combinations\nINF = float(\"inf\")\ndef _root(p, x):\n    while p[x] != x: x = p[x]\n    return x\ndef _groups(p):\n    g = {}\n    for x in p: g.setdefault(_root(p, x), []).append(x)\n    return [v for v in g.values() if len(v) > 1]\ndef _shape(r):\n    return None if r is None else [r.key, _shape(r.left), _shape(r.right)]\n"
 
 
 # --------------------------------------------------------------------------------------
@@ -162,9 +163,12 @@ def ser(v):
         return {'t': 'set', 'v': [ser(x) for x in sorted(v, key=repr)]}
     if isinstance(v, dict):
         return {'t': 'dict', 'k': [str(k) for k in v], 'v': [ser(x) for x in v.values()]}
-    if isinstance(v, Node):
+    if isinstance(v, Node) or (hasattr(v, 'key') and hasattr(v, 'left') and hasattr(v, 'right')):
         return {'t': 'node', 'v': ser(v.key)}
     return {'t': 'str', 'v': repr(v)}
+
+
+NO_RET = object()
 
 
 def trace(snippet_src, func_name, call, marks, watch, frames='first'):
@@ -176,23 +180,52 @@ def trace(snippet_src, func_name, call, marks, watch, frames='first'):
     ns = {'Node': Node}
     exec(PRELUDE, ns)
     exec(compile(snippet_src, '<snippet>', 'exec'), ns)
-    func_src = extract(snippet_src, func_name)
-    first = snippet_src.split('\n').index(func_src.split('\n')[0]) + 1  # 1-based line of the def
-    flines = func_src.split('\n')
+    if '.' in func_name:                        # 'Class.method': a method of a class of the snippet
+        cls_name, meth = func_name.split('.')
+        lines = snippet_src.split('\n')
+        ci = next(i for i, l in enumerate(lines) if re.match(r'class ' + cls_name + r'\b', l))
+        di = next(i for i in range(ci + 1, len(lines)) if re.match(r'    def ' + meth + r'\b', lines[i]))
+        end = di + 1
+        while end < len(lines) and (not lines[end].strip() or (len(lines[end]) - len(lines[end].lstrip())) > 4):
+            end += 1
+        raw = lines[di:end]
+        while raw and not raw[-1].strip():
+            raw.pop()
+        flines = raw
+        func_src = '\n'.join(l[4:] if l.startswith('    ') else l for l in raw)
+        first = di + 1
+        code_obj = ns[cls_name].__dict__[meth].__code__
+    else:
+        func_src = extract(snippet_src, func_name)
+        first = snippet_src.split('\n').index(func_src.split('\n')[0]) + 1  # 1-based line of the def
+        flines = func_src.split('\n')
+        code_obj = ns[func_name].__code__
+    one_liner = len(flines) == 1                 # def f(x): return ... : the only line is the def line itself
     mark_of = {}
     for off, line in enumerate(flines):
         for mi, rx in enumerate(marks):
-            if re.search(rx, line) and off > 0 and (first + off) not in mark_of:
+            if re.search(rx, line) and (off > 0 or one_liner) and (first + off) not in mark_of:
                 mark_of[first + off] = mi
                 break
-    target = ns[func_name].__code__
+    def with_nested(code):                      # nested `def`s (not lambdas or comprehensions) are traced as well
+        out = {code}
+        for c in code.co_consts:
+            if hasattr(c, 'co_code') and not c.co_name.startswith('<'):
+                out |= with_nested(c)
+        return out
+    target = with_nested(code_obj)
     steps, cur = [], {}
 
-    def snap(frame, line):
+    def snap(frame, line, ret=NO_RET):
         vals = {}
+        loc = dict(frame.f_globals)
+        loc.update(frame.f_locals)                  # one flat namespace, so comprehensions in watch expressions see the locals
+        if ret is not NO_RET:
+            loc['_ret'] = ret                       # the returned value, visible only in the snapshot taken at return
         for expr in watch:
+            name, ex = (expr.split('=', 1) if re.match(r'^\w+=[^=]', expr) else (expr, expr))   # 'cell=(r, c)' names an expression
             try:
-                vals[expr] = ser(eval(expr, frame.f_globals, frame.f_locals))
+                vals[name] = ser(eval(ex, loc))
             except Exception:
                 pass
         steps.append({'m': mark_of[line], 'vars': vals})
@@ -207,18 +240,21 @@ def trace(snippet_src, func_name, call, marks, watch, frames='first'):
         elif event == 'return':
             prev = cur.pop(fid, None)
             if prev in mark_of:
-                snap(frame, prev)
+                snap(frame, prev, arg)
         return local
 
     def tracer(frame, event, arg):
-        if event == 'call' and frame.f_code is target:
+        if event == 'call' and frame.f_code in target:
             cur[id(frame)] = None
             return local
         return None
 
+    setup, has_setup = None, isinstance(call, tuple)
+    if has_setup:                  # (setup, run): setup is not traced, only run is
+        setup, call = call[0](ns), call[1]
     sys.settrace(tracer)
     try:
-        result = call(ns)
+        result = call(ns, setup) if has_setup else call(ns)
     finally:
         sys.settrace(None)
     marks_out = [{'line': ln - first + 1, 'mark': mi} for ln, mi in sorted(mark_of.items())]
@@ -228,17 +264,75 @@ def trace(snippet_src, func_name, call, marks, watch, frames='first'):
 # --------------------------------------------------------------------------------------
 # Trace definitions. Captions may contain {name}, which the viewer replaces by the watched value.
 # --------------------------------------------------------------------------------------
+def tree_graph(steps, var):
+    """Slots of a binary tree (path strings such as 'LR') used by any snapshot of `var`, laid out for drawing."""
+    slots = set()
+
+    def walk(j, path):
+        if j is None or j['t'] == 'none':
+            return
+        slots.add(path)
+        walk(j['v'][1], path + 'L')
+        walk(j['v'][2], path + 'R')
+    for s in steps:
+        if var in s['vars']:
+            walk(s['vars'][var], '')
+    order = []
+
+    def inorder(path):
+        if path + 'L' in slots: inorder(path + 'L')
+        order.append(path)
+        if path + 'R' in slots: inorder(path + 'R')
+    inorder('')
+    depth = max(len(p) for p in slots)
+    step = min(95, 500 / max(1, len(order) - 1))
+    x0 = 290 - step * (len(order) - 1) / 2
+    nodes = {'r' + p: [round(x0 + order.index(p) * step), 45 + len(p) * 78] for p in sorted(slots)}
+    edges = [dict(u='r' + p[:-1], v='r' + p, w=None) for p in sorted(slots) if p]
+    return {'nodes': nodes, 'edges': edges, 'h': 90 + depth * 78, 'tree': True}
+
+
+def parent_graph(steps, var, positions, h=300):
+    """Edges child -> parent that appear in any snapshot of the parent dict `var` (a root points to itself and is skipped)."""
+    pairs = set()
+    for s in steps:
+        j = s['vars'].get(var)
+        if j and j['t'] == 'dict':
+            for k, v in zip(j['k'], j['v']):
+                if v['t'] == 'num' and str(v['v']) != k:
+                    pairs.add((k, str(v['v'])))
+    ids = list(positions)
+    edges = []
+    for u, v in sorted(pairs):
+        gap = abs(ids.index(u) - ids.index(v))
+        edges.append(dict(u=u, v=v, w=None, dir=True, curve=0 if gap == 1 else 26 * (1 if ids.index(u) < ids.index(v) else -1)))
+    return {'nodes': positions, 'edges': edges, 'h': h}
+
+
 def build(code):
     G10, E1, TREE, NET, BFG, FWG = (GRAPHS[k] for k in ('G10', 'E1', 'TREE', 'NET', 'BFG', 'FWG'))
     out, checks = {}, []
 
-    def add(tid, title, graph, paint, snippet, func, marks, caps, watch, call, hide=(), expect=None, extra=None, perm=None):
+    def add(tid, title, graph, paint, snippet, func, marks, caps, watch, call, hide=(), expect=None, extra=None, perm=None, callstr=None, pcfg=None, tree=None, autograph=None, ret=None):
         func_src, mk, steps, result = trace(snippet, func, call, marks, watch)
+        if tree:                                    # the graph is the union of every tree shape seen during the run
+            GRAPHS[tid + '_g'] = tree_graph(steps, tree)
+            graph = tid + '_g'
+        if autograph:                               # edges child -> parent that ever existed in a parent dict
+            GRAPHS[tid + '_g'] = parent_graph(steps, *autograph)
+            graph = tid + '_g'
         if expect is not None:
             ok = expect(result)
             checks.append((tid, ok))
         out[tid] = {'title': title, 'graph': graph, 'paint': paint, 'code': func_src, 'marks': mk, 'caps': caps,
                     'hide': list(hide), 'steps': steps}
+        if callstr:
+            r = ret(result) if callable(ret) else ret if ret else repr(result)
+            assert ' at 0x' not in r, 'non-deterministic repr in ' + tid
+            out[tid]['call'] = callstr
+            out[tid]['ret'] = r if len(r) <= 110 else r[:107] + '...'
+        if pcfg:
+            out[tid]['pcfg'] = pcfg
         if perm is not None:
             out[tid]['perm'] = perm
         if extra:
@@ -383,10 +477,15 @@ def build(code):
         ['Lấy {x} ra khỏi đầu hàng đợi, ghi vào kết quả; hai con của nó (nếu có) được xếp vào cuối hàng.'], ['res', 'q', 'x'],
         level_call, expect=lambda r: r == list('ABCDEGH'))
     out['level']['expect'] = 'ABCDEGH'
+    from demo_specs import build_demos
+    build_demos(add, code, GRAPHS, adjacency)
     return out, checks
 
 
 def main():
+    if os.environ.get('PYTHONHASHSEED') != '0':     # published snippets iterate over sets of strings; pin the hash seed so output is reproducible
+        os.environ['PYTHONHASHSEED'] = '0'
+        os.execv(sys.executable, [sys.executable] + sys.argv)
     code = load_code()
     # `bst` and `euler` define module-level names that the other snippets do not need; each trace execs only its own source.
     traces, checks = build(code)
