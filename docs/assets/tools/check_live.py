@@ -4,7 +4,9 @@
 For each trace in trace-data.js this runs tracer.run_live() the way the page does
   1. unchanged code, unchanged input     -> must reproduce the stored steps exactly;
   2. edited code (a comment added)        -> must run and produce at least one step;
-  3. a broken input and a broken function -> must report an error instead of raising.
+  3. a broken input and a broken function -> must report an error instead of raising;
+  4. the same input with a trailing comment -> the inferred drawing must have the same vertices and edges as the
+     published one (a function that changes its input, such as Hierholzer, must not leave an empty drawing).
 Exit status 1 on any mismatch.
 """
 import json
@@ -29,6 +31,16 @@ FAILING_INPUT = {
 }
 
 
+# Demos whose published drawing is not a picture of their input text (different vertex names, or a bigger graph
+# that the input only mentions a part of).
+DRAWING_EXEMPT = {'from_matrix', 'get_path', 'fw_path', 'heap', 'MaxHeap.__init__', 'MaxHeap.pop'}      # heap drawings are sized by the run
+
+
+def signature(g):
+    pairs = sorted((tuple(sorted((e['u'], e['v']))) if not e.get('dir') else (e['u'], e['v'])) for e in g['edges'] if not e.get('back'))
+    return sorted(g['nodes']), pairs
+
+
 def listing_text(t, code):
     return t['snip'] if 'snip' in t else '\n'.join(code[k] for k in t['listing'])
 
@@ -41,6 +53,7 @@ def main():
         code[m.group(1)] = text[s:text.index('`', s)]
     data = (JS / 'trace-data.js').read_text(encoding='utf-8')
     traces = json.loads(re.search(r'window\.TRACES = (\{.*\});', data, re.S).group(1))
+    graphs = json.loads(re.search(r'window\.GRAPHS = (\{.*\});\s*window\.TRACES', data, re.S).group(1))
     bad = 0
     for tid, t in traces.items():
         snippet = listing_text(t, code)
@@ -67,6 +80,20 @@ def main():
                 problems.append('failing input gives no steps: %r' % (f['error'],))
             elif '_ret' in t['watch'] and '_ret' not in f['steps'][-1]['vars']:
                 problems.append('failing input: the last step has no result')
+        # the drawing of an input that was only touched (a comment added) must match the published drawing
+        pub = graphs.get(t.get('graph'))
+        if pub is not None and tid not in DRAWING_EXEMPT:
+            touched = dict(base, src=t['src'] + '\n# edited', same_input=False, positions=pub['nodes'], gheap=t.get('gheap'),
+                           gsplit=bool(t.get('gsplit')), gresid=bool(t.get('gresid')), gmatch=bool(t.get('gmatch')))
+            g = json.loads(tracer.run_live(json.dumps(touched))).get('graph')
+            if g is None:
+                problems.append('no drawing for a touched input')
+            else:
+                a, b = signature(pub), signature(g)
+                if a[0] != b[0]:
+                    problems.append('drawing: vertices differ %s vs %s' % (a[0], b[0]))
+                elif a[1] != b[1]:
+                    problems.append('drawing: edges differ (%d vs %d)' % (len(a[1]), len(b[1])))
         b1 = json.loads(tracer.run_live(json.dumps(dict(base, src='this is not python (', same_input=False))))
         b2 = json.loads(tracer.run_live(json.dumps(dict(base, code='def broken(:\n  pass', mark_lines=None))))
         if not b1['error'] or not b2['error']:

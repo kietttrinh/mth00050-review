@@ -6,6 +6,7 @@
   var ASSET = (document.currentScript && document.currentScript.src || '').replace(/js\/live\.js.*$/, '');
   var TIMEOUT = 8000;             // ms of running time before the worker is killed (an infinite loop must not freeze the page)
   var MAX_STEPS = 800;
+  var TRACER_VERSION = '4';       // raise it whenever tools/tracer.py changes, so a cached copy is not used with newer scripts
 
   function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
   function H(tag, cls, html, parent) {
@@ -46,7 +47,7 @@
     var id = ++R.seq;
     return new Promise(function (resolve, reject) {
       R.wait[id] = { resolve: resolve, reject: reject, timer: null };
-      R.worker.postMessage({ id: id, type: type, tracer: ASSET + 'tools/tracer.py', payload: payload });
+      R.worker.postMessage({ id: id, type: type, tracer: ASSET + 'tools/tracer.py?v=' + TRACER_VERSION, payload: payload });
     });
   };
 

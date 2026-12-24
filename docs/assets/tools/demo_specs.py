@@ -350,7 +350,7 @@ def build_demos(add, code, GRAPHS, adjacency):
         ['n = {n}: kích thước ma trận vuông.',
          'Phần tử [i][j] của tích là tổng A[i][k]·B[k][j] theo k. Nếu A = B là ma trận kề thì tích đếm số đường đi độ dài 2. Kết quả {_ret}.'],
         ['A', 'B', 'n', '_ret'],
-        lambda ns: ns['mat_mul'](A4, A4),
+        lambda ns: ns['mat_mul'](A4, [row[:] for row in A4]),   # a copy: the input text writes two separate lists
         callstr="mat_mul(A, A)", hide=[], expect=lambda r: r[2][2] == 3)
 
     add('count_walks', 'count_walks(A, k)', None, 'gen', code['repr'], 'count_walks',

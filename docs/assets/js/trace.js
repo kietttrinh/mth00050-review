@@ -38,6 +38,8 @@
       case 'list': case 'tuple': case 'set': return j.v.map(nat);
       case 'dict': var o = {}; j.k.forEach(function (k, x) { o[k] = nat(j.v[x]); }); return o;
       case 'node': return nat(j.v);
+      case 'obj': var kv = ['key', 'value', 'val', 'data'].filter(function (a) { return j.k.indexOf(a) >= 0; })[0];
+        return kv ? nat(j.v[j.k.indexOf(kv)]) : null;
     }
     return null;
   }
@@ -54,6 +56,8 @@
       case 'tuple': return '(' + j.v.map(function (x) { return fmt(x, plain); }).join(', ') + (j.v.length === 1 ? ',)' : ')');
       case 'set': return j.v.length ? '{' + j.v.map(function (x) { return fmt(x, plain); }).join(', ') + '}' : 'set()';
       case 'dict': return '{' + j.k.map(function (k, x) { return k + ': ' + fmt(j.v[x], plain); }).join(', ') + '}';
+      case 'obj': return j.cls + '(' + j.k.map(function (k, x) { return k + '=' + fmt(j.v[x], plain); }).join(', ') + ')';
+      case 'ref': return '…';
     }
     return '';
   }
@@ -236,13 +240,13 @@
     },
     hier: function (c) {
       var stack = c.V('stack') || [], path = c.V('path') || [], adj = c.V('adj') || {}, n = {}, e = {}, used = {}, byPair = {};
-      c.G.edges.forEach(function (ed, k) { var key = [ed.u, ed.v].sort().join(''); (byPair[key] = byPair[key] || []).push(k); });
+      c.G.edges.forEach(function (ed, k) { var key = [ed.u, ed.v].sort().join('\u0001'); (byPair[key] = byPair[key] || []).push(k); });
       for (var key in byPair) {
-        var a = key[0], b = key[1], remain = (adj[a] || []).filter(function (x) { return x === b; }).length;
+        var a = key.split('\u0001')[0], b = key.split('\u0001')[1], remain = (adj[a] || []).filter(function (x) { return String(x) === b; }).length;
         byPair[key].slice(0, byPair[key].length - remain).forEach(function (k) { used[k] = 1; e[k] = 'pick'; });
       }
       for (var t = 0; t + 1 < path.length; t++) {
-        var kk = [path[t], path[t + 1]].sort().join(''), cand = (byPair[kk] || []).filter(function (x) { return used[x] === 1; })[0];
+        var kk = [String(path[t]), String(path[t + 1])].sort().join('\u0001'), cand = (byPair[kk] || []).filter(function (x) { return used[x] === 1; })[0];
         if (cand !== undefined) { used[cand] = 2; e[cand] = 'path'; }
       }
       stack.forEach(function (v) { n[v] = 'q'; });
@@ -292,6 +296,89 @@
       if (c.m >= 1 && big != null) n[big] = 'fix';
       if (i != null && i <= N) n[i] = 'cur';
       return { n: n, e: {}, nl: {}, nt: nt };
+    },
+    /* Painter for programs the page has no rules for: it looks at what each variable holds, not at its name alone.
+     *   a vertex                      -> the current vertex (u, cur, node ... first);
+     *   a collection of vertices      -> visited/result when the name says so, otherwise waiting (stack, queue);
+     *   a dict vertex -> number       -> a label under the vertex (distance);
+     *   a dict vertex -> vertex       -> parent edges;  vertex -> True/False -> visited;
+     *   a list of (u, v[, w])         -> those edges;
+     *   a dict vertex -> [vertices]   -> edges that are gone since the first step were used (Hierholzer, Fleury). */
+    auto: function (c) {
+      var G = c.G, n = {}, e = {}, nl = {}, st = c.T.steps[c.i], first = c.T.steps[0], isId = {};
+      Object.keys(G.nodes).forEach(function (x) { isId[x] = 1; });
+      var numeric = Object.keys(isId).every(function (x) { return /^-?\d+$/.test(x); });
+      function asId(x) { return (typeof x === 'string' || typeof x === 'number') && isId[String(x)] ? String(x) : null; }
+      function idsIn(v) {                          // vertices held by a list, set, tuple or dict (keys); tuples inside a list count
+        var out = [];
+        if (Array.isArray(v)) v.forEach(function (x) {
+          if (Array.isArray(x)) x.forEach(function (y) { if (typeof y === 'string' || numeric) { var i = asId(y); if (i !== null) out.push(i); } });
+          else { var j = asId(x); if (j !== null) out.push(j); }
+        });
+        return out;
+      }
+      var FIX = /^(seen|visited|vis|done|fixed|closed|explored|found|settled|marked|used|reached|S|comp\w*|order|path|result|res|ans|answer|route|tour|walk|circuit|cycle|trail|perm\w*|topo\w*|out|output|tree|mst|bridges|cut\w*)$/i;
+      var PATHY = /^(order|path|route|tour|walk|circuit|cycle|trail|result|res|ans|answer|out|output)$/i;
+      var EDGEY = /^(tree|mst|edges?|result|res|chosen|picked|used|bridges|cut\w*|matching|answer|ans)$/i;
+      var CURN = ['u', 'cur', 'current', 'node', 'v', 'x', 'vertex', 'r', 'curr', 'c', 'i', 'k', 'start', 's', 'src', 'source'];
+      var cur = null, curRank = 99, waiting = {}, fixed = {}, labels = [];
+      var byPair = {};
+      G.edges.forEach(function (ed, k) { var key = [ed.u, ed.v].sort().join('\u0001'); (byPair[key] = byPair[key] || []).push(k); });
+      function edgeOf(u, v, mark) { var k = edgeIdx(G, String(u), String(v)); if (k >= 0) e[k] = mark; return k >= 0; }
+      Object.keys(st.vars).forEach(function (name) {
+        var j = st.vars[name], v = c.V(name), id;
+        if (name.charAt(0) === '_') return;
+        if (j.t === 'num' || j.t === 'str') {
+          id = asId(v);
+          if (id !== null) { var rank = CURN.indexOf(name.toLowerCase()); if (rank < 0) rank = 50; if (rank <= curRank) { cur = id; curRank = rank; } }
+          return;
+        }
+        if (j.t === 'list' || j.t === 'set' || j.t === 'tuple') {
+          var ids = idsIn(v);
+          var pairs = (v || []).filter(function (x) { return Array.isArray(x) && x.length >= 2 && asId(x[0]) !== null && asId(x[1]) !== null; });
+          if (pairs.length && pairs.length === v.length) {            // a list of edges
+            pairs.forEach(function (p) { edgeOf(p[0], p[1], EDGEY.test(name) ? 'pick' : 'cand'); });
+            return;
+          }
+          if (!ids.length) return;
+          if (FIX.test(name)) ids.forEach(function (x) { fixed[x] = 1; });
+          else ids.forEach(function (x) { waiting[x] = 1; });
+          if (PATHY.test(name) && j.t === 'list') {
+            for (var t = 0; t + 1 < v.length; t++) if (asId(v[t]) !== null && asId(v[t + 1]) !== null) edgeOf(v[t], v[t + 1], 'path');
+            ids.forEach(function (x, k) { if (ids.length <= 26) nl[x] = (nl[x] ? nl[x] + ',' : '') + (k + 1); });
+          }
+          return;
+        }
+        if (j.t === 'dict' && v && typeof v === 'object') {
+          var keys = Object.keys(v).filter(function (k) { return isId[k]; });
+          if (!keys.length) return;
+          var vals = keys.map(function (k) { return v[k]; });
+          if (vals.every(function (x) { return typeof x === 'number' || x === Infinity || x === -Infinity; })) { labels.push([name, keys, v]); return; }
+          if (vals.every(function (x) { return typeof x === 'boolean'; })) { keys.forEach(function (k) { if (v[k]) fixed[k] = 1; }); return; }
+          if (vals.every(function (x) { return x === null || asId(x) !== null; })) {          // parent map
+            keys.forEach(function (k) { if (v[k] !== null && String(v[k]) !== k) edgeOf(k, v[k], 'pick'); });
+            return;
+          }
+          if (vals.every(Array.isArray) && first.vars[name] && first.vars[name].t === 'dict') {   // adjacency that loses edges
+            var was = nat(first.vars[name]), left = {};
+            keys.forEach(function (k) { (v[k] || []).forEach(function (x) { var key = [k, String(x)].sort().join('\u0001'); if (k <= String(x)) left[key] = (left[key] || 0) + 1; }); });
+            Object.keys(byPair).forEach(function (key) {
+              var parts = key.split('\u0001'), had = 0;
+              (was[parts[0]] || []).forEach(function (x) { if (String(x) === parts[1]) had++; });
+              if (!had) return;
+              var gone = Math.min(byPair[key].length, Math.max(0, had - (left[key] || 0)));
+              byPair[key].slice(0, gone).forEach(function (k) { e[k] = 'pick'; });
+            });
+          }
+        }
+      });
+      Object.keys(waiting).forEach(function (x) { n[x] = 'q'; });
+      Object.keys(fixed).forEach(function (x) { n[x] = 'fix'; });
+      if (cur !== null) n[cur] = 'cur';
+      labels.slice(0, 1).forEach(function (l) {
+        l[1].forEach(function (k) { nl[k] = fin(l[2][k]); });
+      });
+      return { n: n, e: e, nl: nl };
     },
     trav: function (c) {
       var list = c.V('order') || c.V('res') || [], cur = c.V('r') != null ? c.V('r') : c.V('x'), n = {}, nl = {};
@@ -600,51 +687,74 @@
    * objects of their own. A recorded state is a snapshot, so two names that refer to one object are
    * drawn as two objects. */
   function same(a, b) { return JSON.stringify(a) === JSON.stringify(b); }
-  function compound(j) { return j.t === 'list' || j.t === 'tuple' || j.t === 'set' || j.t === 'dict'; }
-  /* Small flat containers are written inside the cell: tuples anywhere, short lists and sets inside another container. */
+  function compound(j) { return j.t === 'list' || j.t === 'tuple' || j.t === 'set' || j.t === 'dict' || j.t === 'obj' || j.t === 'ref'; }
+  /* Small flat containers are written inside the cell: tuples anywhere, short lists and sets inside another container.
+   * An object that several names hold (it carries an id) always gets a box, so every name can point at it. */
   function inlineOk(j, nested) {
     if (!compound(j)) return true;
-    if (j.t === 'dict' || j.v.some(compound)) return false;
+    if (j.id != null || j.t === 'ref' || j.t === 'dict' || j.t === 'obj' || j.v.some(compound)) return false;
     return j.t === 'tuple' ? j.v.length <= 4 : !!nested && j.v.length <= 6;
   }
   function isMatrix(j) {
     return j.t === 'dict' && j.v.length > 0 && j.v.every(function (r) { return r.t === 'dict' && r.v.every(function (x) { return !compound(x); }); });
   }
+  /* Every shared object of one snapshot by id, so a reference can be drawn before the place that defines it. */
+  function collectDefs(j, defs) {
+    if (!j || typeof j !== 'object') return;
+    if (j.id != null && j.t !== 'ref') defs[j.id] = j;
+    if (j.v && Array.isArray(j.v)) j.v.forEach(function (x) { collectDefs(x, defs); });
+  }
 
   function StatePanel(host) {
     this.host = host; this.seq = 0;
   }
-  StatePanel.prototype.render = function (fname, cur, prev, hide) {
+  /* frames: [{name, vars, prev, up}] from the outermost caller to the running function (last). */
+  StatePanel.prototype.render = function (frames, hide) {
     var self = this, host = this.host;
-    host.innerHTML = ''; this.seq = 0;
+    host.innerHTML = ''; this.seq = 0; this.drawn = {}; this.defs = {};
+    frames.forEach(function (f) { Object.keys(f.vars).forEach(function (k) { collectDefs(f.vars[k], self.defs); }); });
     this.grid = H('div', 'pt-grid', null, host);
     var fcol = H('div', 'pt-col', null, this.grid); this.ocol = H('div', 'pt-col pt-objs', null, this.grid);
     H('div', 'pt-head', 'Frames', fcol); H('div', 'pt-head', 'Objects', this.ocol);
-    var frame = H('div', 'pt-frame', null, fcol); H('div', 'pt-ftitle', esc(fname), frame);
-    var tb = H('table', 'pt-vars', null, frame);
-    Object.keys(cur).forEach(function (name) {
-      if (hide.indexOf(name) >= 0) return;
-      var tr = H('tr', null, null, tb); H('td', 'name', esc(name), tr);
-      self.cell(H('td', 'val', null, tr), cur[name], prev ? prev[name] : null);
+    frames.forEach(function (f, n) {
+      var frame = H('div', 'pt-frame' + (n < frames.length - 1 ? ' pt-up' : ''), null, fcol);
+      H('div', 'pt-ftitle', esc(f.name), frame);
+      var tb = H('table', 'pt-vars', null, frame);
+      Object.keys(f.vars).forEach(function (name) {
+        if (hide.indexOf(name) >= 0) return;
+        var tr = H('tr', null, null, tb); H('td', 'name', esc(name), tr);
+        self.cell(H('td', 'val', null, tr), f.vars[name], f.prev ? f.prev[name] : null);
+      });
     });
     this.arrows();
   };
-  /* Fill one cell: the value itself, or a dot that points at a new object. */
+  /* Fill one cell: the value itself, or a dot that points at an object (drawn once, however many names hold it). */
   StatePanel.prototype.cell = function (td, j, pj, nested) {
     if (inlineOk(j, nested)) {
       td.textContent = fmt(j);
       if (!(pj && same(pj, j))) td.classList.add('hot');
       return;
     }
-    var id = 'o' + (this.seq++), dot = H('span', 'ptr', null, td);
-    dot.dataset.t = id; td.classList.add('has-ptr');
+    var dot = H('span', 'ptr', null, td);
+    td.classList.add('has-ptr');
+    if (j.id != null) {                                    // shared: one box, many arrows
+      var def = j.t === 'ref' ? this.defs[j.id] : j;
+      if (!def) { td.textContent = '↺'; return; }
+      if (this.drawn[j.id]) { dot.dataset.t = this.drawn[j.id]; return; }
+      var sid = 'o' + (this.seq++);
+      this.drawn[j.id] = sid; dot.dataset.t = sid;
+      this.object(def, pj && pj.id === j.id ? pj : null, sid);
+      return;
+    }
+    var id = 'o' + (this.seq++);
+    dot.dataset.t = id;
     this.object(j, pj, id);
   };
   StatePanel.prototype.object = function (j, pj, id) {
     var self = this, o = H('div', 'pt-obj', null, this.ocol), keep = pj && pj.t === j.t;
     o.dataset.id = id;
-    H('div', 'pt-type', j.t, o);
-    if (!j.v.length) { H('div', 'pt-empty', 'empty ' + j.t, o); return; }
+    H('div', 'pt-type', j.t === 'obj' ? esc(j.cls) : j.t, o);
+    if (!j.v.length) { H('div', 'pt-empty', j.t === 'obj' ? 'no attributes' : 'empty ' + j.t, o); return; }
     if (isMatrix(j)) {                                     // dict of dicts: one table, no arrows
       var mt = H('table', 'pt-dict pt-matrix', null, o), hr = H('tr', null, null, mt);
       H('td', 'k', '', hr);
@@ -658,8 +768,8 @@
       });
       return;
     }
-    if (j.t === 'dict') {
-      var tb = H('table', 'pt-dict', null, o);
+    if (j.t === 'dict' || j.t === 'obj') {
+      var tb = H('table', 'pt-dict' + (j.t === 'obj' ? ' pt-attrs' : ''), null, o);
       j.k.forEach(function (k, x) {
         var tr = H('tr', null, null, tb), at = keep ? pj.k.indexOf(k) : -1;
         H('td', 'k', esc(k), tr);
@@ -668,6 +778,20 @@
       return;
     }
     var row = H('div', 'pt-seq', null, o), before = keep ? pj.v : [];
+    if (j.v.length > 1 && j.v.every(function (r) { return r.t === 'list' && r.v.length === j.v[0].v.length && r.id == null && r.v.every(function (x) { return !compound(x); }); })) {
+      o.removeChild(row);                                  // list of equal-length flat lists: draw it as a table (matrix, grid)
+      var gt = H('table', 'pt-dict pt-matrix', null, o), gh = H('tr', null, null, gt);
+      H('td', 'k', '', gh);
+      j.v[0].v.forEach(function (_, ci) { H('td', 'k', String(ci), gh); });
+      j.v.forEach(function (r, ri) {
+        var tr = H('tr', null, null, gt); H('td', 'k', String(ri), tr);
+        r.v.forEach(function (x, ci) {
+          var was = keep && pj.v[ri] && pj.v[ri].t === 'list' ? pj.v[ri].v[ci] : null;
+          H('td', 'v' + (was && same(was, x) ? '' : ' hot'), esc(fmt(x)), tr);
+        });
+      });
+      return;
+    }
     j.v.forEach(function (x, n) {
       var c = H('div', 'pt-cell', null, row);
       if (j.t !== 'set') H('span', 'idx', String(n), c);
@@ -810,9 +934,14 @@
   };
 
   Viewer.prototype.renderVars = function (i) {
-    var T = this.T, cur = T.steps[i].vars, prev = i ? T.steps[i - 1].vars : null;
+    var T = this.T, st = T.steps[i], before = i ? T.steps[i - 1] : null;
     this.fname = this.fname || ((/def\s+(\w+)/.exec(T.code) || [])[1] || 'frame');
-    this.panel.render(this.fname, cur, prev, T.hide);
+    var frames = (st.stack || []).map(function (f, n) {
+      var was = before && before.stack && before.stack[n] && before.stack[n].f === f.f ? before.stack[n].v : null;
+      return { name: f.f, vars: f.v, prev: was };
+    });
+    frames.push({ name: st.fn || this.fname, vars: st.vars, prev: before ? before.vars : null });
+    this.panel.render(frames, T.hide);
   };
 
   Viewer.prototype.caption = function (i) {
@@ -849,6 +978,16 @@
     };
     var P;
     try { P = PAINT[T.dyn && T.paint !== 'flow' ? 'gen' : T.paint](ctx) || {}; } catch (err) { P = {}; }      // an edited program may hold anything
+    var empty = function (p) { return !p || (!Object.keys(p.n || {}).length && !Object.keys(p.e || {}).length); };
+    if (T.dyn || T.gobj || empty(P)) {                                  // new code or a new graph: read the variables by shape as well
+      var A = null;
+      try { A = PAINT.auto(ctx); } catch (err) { A = null; }
+      if (A && (empty(P) || T.dyn)) {
+        var M = { n: Object.assign({}, A.n), e: Object.assign({}, A.e), nl: Object.assign({}, A.nl), nt: P.nt, el: P.el };
+        if (!empty(P) && T.dyn) { M.n = Object.assign(M.n, P.n || {}); M.e = Object.assign(M.e, P.e || {}); M.nl = Object.assign(M.nl, P.nl || {}); }
+        P = M;
+      }
+    }
     var nodes = this.G.nodes;
     ['n', 'nl', 'nt'].forEach(function (k) {
       if (!P[k]) return;

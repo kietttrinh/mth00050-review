@@ -16,6 +16,7 @@ Only the standard library is used, and the file must stay importable on Python 3
 import ast
 import collections
 import contextlib
+import copy
 import dis
 import io
 import pprint
@@ -61,6 +62,14 @@ def _shape(r):
 NO_RET = object()
 
 
+def _copy(v):
+    """A snapshot of a value that the program may change later (modules, generators, ... stay shared)."""
+    try:
+        return copy.deepcopy(v)
+    except Exception:
+        return v
+
+
 class StepLimit(BaseException):
     """Raised inside the tracer when the step budget is used up (not an Exception, so user code cannot swallow it)."""
 
@@ -68,7 +77,49 @@ class StepLimit(BaseException):
 # ----------------------------------------------------------------------------------------------
 # Values -> JSON for the viewer
 # ----------------------------------------------------------------------------------------------
-def ser(v, depth=0):
+class _Share:
+    """Which compound objects of one snapshot are reachable more than once (aliases, cycles). Such an object is
+    sent once with an 'id'; every other place that holds it gets {'t': 'ref', 'id': n}, so the viewer can draw
+    several arrows into one box."""
+    def __init__(self):
+        self.count = collections.Counter()
+        self.ids = {}
+
+
+def _is_obj(v):
+    return hasattr(v, '__dict__') and not callable(v) and not isinstance(v, type(sys)) and not isinstance(v, type)
+
+
+def _children(v):
+    if isinstance(v, (list, collections.deque)):
+        return list(v)[:MAX_ITEMS]
+    if isinstance(v, (set, frozenset)):
+        return sorted(v, key=_canon)[:MAX_ITEMS]
+    if isinstance(v, tuple):
+        return list(v)[:MAX_ITEMS]
+    if isinstance(v, dict):
+        return [v[k] for k in list(v)[:MAX_ITEMS]]
+    if _is_obj(v):
+        return list(v.__dict__.values())[:MAX_ITEMS]
+    return []
+
+
+def _count(v, share, depth=0):
+    """Count how often each list, dict, set or object is reached from the roots (first visit descends)."""
+    if depth > MAX_DEPTH or isinstance(v, (str, int, float, bool)) or v is None:
+        return
+    mutable = not isinstance(v, tuple)
+    if mutable and not (isinstance(v, (list, dict, set, frozenset, collections.deque)) or _is_obj(v)):
+        return
+    if mutable:
+        share.count[id(v)] += 1
+        if share.count[id(v)] > 1:
+            return
+    for c in _children(v):
+        _count(c, share, depth + 1)
+
+
+def ser(v, depth=0, share=None):
     if v is None:
         return {'t': 'none'}
     if isinstance(v, bool):
@@ -87,21 +138,33 @@ def ser(v, depth=0):
         return {'t': 'str', 'v': v}
     if depth > MAX_DEPTH:
         return {'t': 'str', 'v': '...'}
+    if hasattr(v, 'key') and hasattr(v, 'left') and hasattr(v, 'right') and not isinstance(v, (list, dict)):
+        return {'t': 'node', 'v': ser(v.key, depth + 1)}
+    shared = None
+    if share is not None and share.count.get(id(v), 0) > 1 and not isinstance(v, tuple):
+        if id(v) in share.ids:
+            return {'t': 'ref', 'id': share.ids[id(v)]}
+        shared = share.ids[id(v)] = len(share.ids) + 1
     if isinstance(v, (list, collections.deque)):
-        items = [ser(x, depth + 1) for x in list(v)[:MAX_ITEMS]]
+        items = [ser(x, depth + 1, share) for x in list(v)[:MAX_ITEMS]]
         if len(v) > MAX_ITEMS:
             items.append({'t': 'str', 'v': '... +%d' % (len(v) - MAX_ITEMS)})
-        return {'t': 'list', 'v': items}
-    if isinstance(v, tuple):
-        return {'t': 'tuple', 'v': [ser(x, depth + 1) for x in v[:MAX_ITEMS]]}
-    if isinstance(v, (set, frozenset)):
-        return {'t': 'set', 'v': [ser(x, depth + 1) for x in sorted(v, key=_canon)[:MAX_ITEMS]]}
-    if isinstance(v, dict):
+        out = {'t': 'list', 'v': items}
+    elif isinstance(v, tuple):
+        out = {'t': 'tuple', 'v': [ser(x, depth + 1, share) for x in v[:MAX_ITEMS]]}
+    elif isinstance(v, (set, frozenset)):
+        out = {'t': 'set', 'v': [ser(x, depth + 1, share) for x in sorted(v, key=_canon)[:MAX_ITEMS]]}
+    elif isinstance(v, dict):
         ks = list(v)[:MAX_ITEMS]
-        return {'t': 'dict', 'k': [str(k) for k in ks], 'v': [ser(v[k], depth + 1) for k in ks]}
-    if hasattr(v, 'key') and hasattr(v, 'left') and hasattr(v, 'right'):
-        return {'t': 'node', 'v': ser(v.key, depth + 1)}
-    return {'t': 'str', 'v': re.sub(r' at 0x[0-9a-f]+', '', repr(v))}
+        out = {'t': 'dict', 'k': [str(k) for k in ks], 'v': [ser(v[k], depth + 1, share) for k in ks]}
+    elif _is_obj(v):
+        attrs = list(v.__dict__.items())[:MAX_ITEMS]
+        out = {'t': 'obj', 'cls': type(v).__name__, 'k': [str(k) for k, _ in attrs], 'v': [ser(x, depth + 1, share) for _, x in attrs]}
+    else:
+        return {'t': 'str', 'v': re.sub(r' at 0x[0-9a-f]+', '', repr(v))}
+    if shared is not None:
+        out['id'] = shared
+    return out
 
 
 def _canon(x):
@@ -255,7 +318,7 @@ def _install(ns, func_name, func_src):
 
 
 def run(snippet, func_name, func_src, src=None, call=None, marks=None, watch=(), all_locals=False,
-        max_steps=800, capture=False, mark_lines=None):
+        max_steps=800, capture=False, mark_lines=None, share_ids=True):
     """Trace one call.
 
     marks: list of regexes (static demos: only the matching lines are steps) or None (every executed line is a step).
@@ -318,11 +381,14 @@ def run(snippet, func_name, func_src, src=None, call=None, marks=None, watch=(),
 
     meth_name = func_name.split('.')[-1]
     steps, cur, args_seen = res['steps'], {}, []
+    first_args = []
     names = [re.match(r'^(\w+)=', w).group(1) if re.match(r'^\w+=[^=]', w) else w for w in watch]
     aliases = [(re.match(r'^(\w+)=(.*)$', w, re.S).groups()) for w in watch if re.match(r'^\w+=[^=]', w)]
     plain = [w for w in watch if not re.match(r'^\w+=[^=]', w)]
 
-    def snap(frame, line, ret=NO_RET):
+    def gather(frame, ret=NO_RET, caller=False):
+        """The values to show for one frame: {name: python value}. A waiting caller shows only its own variables
+        (an alias such as `depth=len(order)` would be computed from the present state, not from that frame)."""
         vals = {}
         env = dict(frame.f_globals)
         env.update(frame.f_locals)
@@ -332,29 +398,55 @@ def run(snippet, func_name, func_src, src=None, call=None, marks=None, watch=(),
             for k, v in frame.f_locals.items():
                 if k.startswith('__') or callable(v) or isinstance(v, type(sys)):
                     continue
-                try:
-                    vals[k] = ser(v)
-                except Exception:
-                    pass
+                vals[k] = v
             if ret is not NO_RET:
-                vals['_ret'] = ser(ret)
+                vals['_ret'] = ret
         for expr in plain:
             if all_locals and expr in vals:
                 continue
+            if caller and expr not in frame.f_locals:
+                continue
             try:
-                vals[expr] = ser(eval(expr, env))
+                vals[expr] = eval(expr, env)
             except Exception:
                 pass
-        for name, ex in aliases:
+        for name, ex in ([] if caller else aliases):
             try:
-                vals[name] = ser(eval(ex, env))
+                vals[name] = eval(ex, env)
+            except Exception:
+                pass
+        return vals
+
+    def snap(frame, line, ret=NO_RET):
+        here = gather(frame, ret)
+        callers = []                             # frames of the demo code that are waiting for this one (oldest first)
+        f = frame.f_back
+        while f is not None and f.f_code.co_filename == '<demo>' and len(callers) < 12:
+            callers.append(f)
+            f = f.f_back
+        callers.reverse()
+        up = [(c.f_code.co_name, gather(c, caller=True)) for c in callers]
+        share = None
+        if share_ids:                            # aliases and cycles get one box with several arrows
+            share = _Share()
+            for v in list(here.values()) + [x for _, d in up for x in d.values()]:
+                _count(v, share)
+        vals = {}
+        for k, v in here.items():
+            try:
+                vals[k] = ser(v, 0, share)
             except Exception:
                 pass
         if line in one_line_while and steps and steps[-1]['m'] == mark_of[line] and steps[-1]['vars'] == vals:
             return                               # the failing loop test of `while c: body` (see single_line_whiles)
         if len(steps) >= max_steps:
             raise StepLimit()
-        steps.append({'m': mark_of[line], 'vars': vals})
+        step = {'m': mark_of[line], 'vars': vals}
+        if frame.f_code.co_name != meth_name:
+            step['fn'] = frame.f_code.co_name
+        if up:
+            step['stack'] = [{'f': n, 'v': {k: ser(v, 0, share) for k, v in d.items()}} for n, d in up]
+        steps.append(step)
 
     def on_line(frame, ln):
         fid = id(frame)
@@ -391,6 +483,12 @@ def run(snippet, func_name, func_src, src=None, call=None, marks=None, watch=(),
                     args_seen.append([(p, lit(frame.f_locals[p], p)) for p in params if p != 'self'])
                 except Exception:
                     args_seen.append(None)
+            if not first_args and c.co_name == meth_name:
+                try:
+                    n = c.co_argcount + c.co_kwonlyargcount
+                    first_args.append({p: _copy(frame.f_locals[p]) for p in c.co_varnames[:n] if p != 'self'})
+                except Exception:
+                    first_args.append({})
             cur[id(frame)] = None
             return local
         return None
@@ -412,6 +510,7 @@ def run(snippet, func_name, func_src, src=None, call=None, marks=None, watch=(),
             if setup_code is not None:
                 exec(setup_code, ns)
             res['created'] = {k: ns[k] for k in ns if k not in before}
+            res['inputs'] = {k: _copy(ns[k]) for k in ns if k not in before}
             if src is None:
                 setup = call[0](ns) if isinstance(call, tuple) else None
             sys.settrace(tracer)
@@ -435,6 +534,7 @@ def run(snippet, func_name, func_src, src=None, call=None, marks=None, watch=(),
             res['error'] = {'type': type(e).__name__, 'msg': str(e), 'line': _last_demo_line(), 'where': 'run'}
         finally:
             sys.settrace(None)
+    res['call_args'] = first_args[0] if first_args else {}
     res['out'] = out.getvalue()[:4000]
     if capture:
         res['args'] = args_seen[0] if args_seen else None
@@ -571,64 +671,200 @@ def _num(x):
     return isinstance(x, (int, float)) and not isinstance(x, bool)
 
 
-def infer_graph(created, positions=None):
-    """A drawing for the first graph-like value that the input text created, or None.
+def _spread(edges):
+    """Give parallel edges between the same two vertices different curves, so that none hides another."""
+    groups = {}
+    for e in edges:
+        groups.setdefault(frozenset((e['u'], e['v'])), []).append(e)
+    for g in groups.values():
+        if len(g) > 1:
+            for k, e in enumerate(g):
+                e['curve'] = round((k - (len(g) - 1) / 2) * 28)
+    return edges
+
+
+def _edge_dicts(pairs, directed):
+    """[(u, v, w)] -> edge dicts. An undirected edge listed from both ends is kept once; repeated edges stay."""
+    edges, seen = [], collections.Counter()
+    for a, b, w in pairs:
+        if not directed and a != b:
+            if seen[(b, a)] > 0:
+                seen[(b, a)] -= 1
+                continue
+            seen[(a, b)] += 1
+        edges.append(dict(u=a, v=b, w=w, **({'dir': True} if directed else {})))
+    return _spread(edges)
+
+
+def _graph_of(v, created, positions):
+    """A drawing of one value if it looks like a graph, else None."""
+    if isinstance(v, list) and len(v) >= 2 and all(isinstance(r, str) and len(r) == len(v[0]) for r in v) and 2 <= len(v[0]) and len(v) * len(v[0]) <= 64:
+        R, C = len(v), len(v[0])
+        dx, dy = min(110, 460 / max(1, C - 1)), min(85, 200 / max(1, R - 1))
+        nodes = {str((r, c)): [round(70 + c * dx), round(55 + r * dy)] for r in range(R) for c in range(C)}
+        edges = []
+        for r in range(R):
+            for c in range(C):
+                if v[r][c] == '#':
+                    continue
+                if c + 1 < C and v[r][c + 1] != '#':
+                    edges.append(dict(u=str((r, c)), v=str((r, c + 1)), w=None))
+                if r + 1 < R and v[r + 1][c] != '#':
+                    edges.append(dict(u=str((r, c)), v=str((r + 1, c)), w=None))
+        return {'nodes': nodes, 'edges': edges, 'h': round(110 + dy * (R - 1)), 'grid': True}
+    if isinstance(v, dict) and v and all(isinstance(x, dict) for x in v.values()) and \
+            all(_num(c) for x in v.values() for c in x.values()):
+        ids = [str(k) for k in v] + [str(w) for x in v.values() for w in x if str(w) not in {str(k) for k in v}]
+        ids = list(dict.fromkeys(ids))
+        if len(ids) > 40:
+            return None
+        links = [(str(a), str(b)) for a, x in v.items() for b in x]
+        pairs = [(str(a), str(b), c) for a, x in v.items() for b, c in x.items()]
+        mirrored = {(a, b, c) for a, b, c in pairs}
+        undirected = len(pairs) > 1 and all((b, a, c) in mirrored for a, b, c in pairs)       # a symmetric matrix of weights
+        return {'nodes': _layout(ids, positions, links), 'h': 300, 'edges': _edge_dicts(pairs, not undirected)}
+    if isinstance(v, dict) and v and all(isinstance(x, (list, tuple, set, frozenset)) for x in v.values()):
+        flat = [e for x in v.values() for e in x]
+        weighted = bool(flat) and all(isinstance(e, (tuple, list)) and len(e) == 2 and _num(e[1]) for e in flat)
+        if not weighted and any(isinstance(e, (list, dict, set)) for e in flat):
+            return None
+        pairs = [(str(a), str(e[0] if weighted else e), e[1] if weighted else None) for a, x in v.items() for e in x]
+        ids = list(dict.fromkeys([str(k) for k in v] + [b for _, b, _ in pairs]))
+        if len(ids) > 40:
+            return None
+        have = collections.Counter((a, b) for a, b, _ in pairs)
+        directed = any(have[(b, a)] != n for (a, b), n in have.items() if a != b)
+        return {'nodes': _layout(ids, positions, [(a, b) for a, b, _ in pairs]), 'edges': _edge_dicts(pairs, directed), 'h': 300}
+    if isinstance(v, list) and v and all(isinstance(r, list) for r in v) and len(v) <= 40:
+        n = len(v)
+        if all(len(r) == n for r in v) and all(_num(x) or x is None for r in v for x in r) and \
+                any(x not in (0, None, INF) for r in v for x in r):          # adjacency matrix
+            ids = [str(i) for i in range(n)]
+            weighted = any(x not in (0, 1, None, INF) for r in v for x in r)
+            pairs = [(str(i), str(j), x if weighted else None)
+                     for i, r in enumerate(v) for j, x in enumerate(r) if x not in (0, None, INF)]
+            have = {(a, b) for a, b, _ in pairs}
+            directed = any((b, a) not in have for a, b, _ in pairs if a != b)
+            return {'nodes': _layout(ids, positions, [(a, b) for a, b, _ in pairs]), 'edges': _edge_dicts(pairs, directed), 'h': 300}
+        flat = [e for r in v for e in r]
+        if all(isinstance(e, int) and not isinstance(e, bool) and 0 <= e < n for e in flat) and flat:     # [[1, 2], [0], ...]
+            ids = [str(i) for i in range(n)]
+            pairs = [(str(i), str(j), None) for i, r in enumerate(v) for j in r]
+            have = collections.Counter((a, b) for a, b, _ in pairs)
+            directed = any(have[(b, a)] != c for (a, b), c in have.items() if a != b)
+            return {'nodes': _layout(ids, positions, [(a, b) for a, b, _ in pairs]), 'edges': _edge_dicts(pairs, directed), 'h': 300}
+    if _is_tree_node(v):
+        return tree_of(v)
+    if isinstance(v, dict) and len(v) > 1 and all(isinstance(x, dict) for x in v.values()):
+        names = {str(k) for k in v}
+        hops = [h for x in v.values() for h in x.values()]
+        if any(h is not None for h in hops) and all(h is None or str(h) in names for h in hops):
+            ids = [str(k) for k in v]                 # next-hop table {i: {j: first vertex on a path i -> j}}
+            arcs = list(dict.fromkeys((str(a), str(h)) for a, x in v.items() for h in x.values() if h is not None and str(h) != str(a)))
+            return {'nodes': _layout(ids, positions, arcs), 'h': 300,
+                    'edges': _spread([dict(u=a, v=b, w=None, dir=True) for a, b in arcs])}
+    if isinstance(v, dict) and len(v) > 1 and all(p is None or isinstance(p, (str, int)) and not isinstance(p, bool) for p in v.values()) \
+            and sum(p is None or str(p) == str(k) for k, p in v.items()) >= 1 and all(p is None or str(p) in {str(k) for k in v} for p in v.values()):
+        return forest_of(v)
+    if isinstance(v, (list, tuple)) and v and all(isinstance(e, (tuple, list)) and len(e) in (2, 3) for e in v) and \
+            all(not isinstance(x, (list, dict, set, tuple)) for e in v for x in e):
+        verts = created.get('vertices') or created.get('V') or created.get('nodes') or []
+        ids = list(dict.fromkeys([str(x) for x in verts if not isinstance(x, (list, dict))] + [str(x) for e in v for x in e[:2]]))
+        if len(ids) > 40:
+            return None
+        pairs = [(str(e[0]), str(e[1]), e[2] if len(e) == 3 else None) for e in v]
+        weight = {(a, b): w for a, b, w in pairs}
+        # arcs when a weight is negative or a pair is listed both ways with different weights, otherwise plain edges
+        directed = any(_num(w) and w < 0 for _, _, w in pairs) or any((b, a) in weight and weight[(b, a)] != w for a, b, w in pairs)
+        return {'nodes': _layout(ids, positions, [(a, b) for a, b, _ in pairs]), 'h': 300,
+                'edges': _spread([dict(u=a, v=b, w=w, **({'dir': True} if directed else {})) for a, b, w in pairs])}
+    return None
+
+
+def _kids(n):
+    return getattr(n, 'left', None), getattr(n, 'right', None)
+
+
+def _tree_value(n):
+    return getattr(n, 'key', getattr(n, 'value', getattr(n, 'val', getattr(n, 'data', None))))
+
+
+def _is_tree_node(v):
+    return v is not None and not isinstance(v, (list, dict, set, tuple, str, int, float)) and hasattr(v, 'left') \
+        and hasattr(v, 'right') and any(hasattr(v, a) for a in ('key', 'value', 'val', 'data'))
+
+
+def tree_of(root):
+    """A drawing of a binary tree made of node objects. Vertices are named by their keys when those are distinct,
+    otherwise by their path from the root ('r', 'rL', 'rLR', ...)."""
+    rows = []                                    # (path, key) in order
+
+    def walk(n, path, depth):
+        if n is None or depth > 12 or len(rows) > 63:
+            return
+        l, r = _kids(n)
+        walk(l, path + 'L', depth + 1)
+        rows.append((path, _tree_value(n)))
+        walk(r, path + 'R', depth + 1)
+    walk(root, '', 0)
+    if not rows:
+        return None
+    keys = [str(k) for _, k in rows]
+    name = {p: (k if len(set(keys)) == len(keys) else 'r' + p) for (p, _), k in zip(rows, keys)}
+    step = min(95, 500 / max(1, len(rows) - 1))
+    x0 = 290 - step * (len(rows) - 1) / 2
+    nodes = {name[p]: [round(x0 + i * step), 45 + len(p) * 78] for i, (p, _) in enumerate(rows)}
+    edges = [dict(u=name[p[:-1]], v=name[p], w=None) for p, _ in rows if p]
+    return {'nodes': nodes, 'edges': edges, 'h': 90 + max(len(p) for p, _ in rows) * 78, 'tree': True}
+
+
+def forest_of(par):
+    """A drawing of a parent dict {vertex: parent or None} (a root maps to None or to itself)."""
+    ids = [str(k) for k in par]
+    kids = {}
+    roots = []
+    for k, p in par.items():
+        if p is None or str(p) == str(k) or str(p) not in ids:
+            roots.append(str(k))
+        else:
+            kids.setdefault(str(p), []).append(str(k))
+    depth, order = {}, []
+
+    def walk(u, d):
+        if u in depth:
+            return
+        depth[u] = d
+        order.append(u)
+        for c in kids.get(u, []):
+            walk(c, d + 1)
+    for r in roots:
+        walk(r, 0)
+    if len(order) != len(ids):
+        return None                              # a cycle: not a forest
+    step = min(80, 500 / max(1, len(order) - 1))
+    x0 = 290 - step * (len(order) - 1) / 2
+    nodes = {u: [round(x0 + i * step), 45 + depth[u] * 70] for i, u in enumerate(order)}
+    edges = [dict(u=str(p), v=str(k), w=None, dir=True) for k, p in par.items() if str(k) in depth and depth[str(k)] > 0 for p in [par[k]]]
+    return {'nodes': nodes, 'edges': edges, 'h': 90 + max(depth.values()) * 70}
+
+
+def infer_graph(created, positions=None, args=None):
+    """A drawing for the first graph-like value that the input text created, or else for one of the arguments of
+    the first call (so `f({'A': ['B'], 'B': ['A']}, 'A')` is drawn too). None when nothing looks like a graph.
 
     Recognised: a grid (list of equal-length strings), a capacity dict {u: {v: c}}, an adjacency dict
-    {u: [v, ...]} or {u: [(v, w), ...]}, and an edge list [(u, v[, w]), ...] (with an optional list `vertices`)."""
-    try:
-        for name, v in created.items():
+    {u: [v, ...]} or {u: [(v, w), ...]}, an adjacency matrix, an adjacency list of vertex numbers [[1, 2], [0]],
+    and an edge list [(u, v[, w]), ...] (with an optional list `vertices`)."""
+    for pool in (created, args or {}):
+        for name, v in pool.items():
             if name.startswith('_') or callable(v):
                 continue
-            if isinstance(v, list) and v and all(isinstance(r, str) and len(r) == len(v[0]) for r in v) and len(v) * len(v[0]) <= 64:
-                R, C = len(v), len(v[0])
-                dx, dy = min(110, 460 / max(1, C - 1)), min(85, 200 / max(1, R - 1))
-                nodes = {str((r, c)): [round(70 + c * dx), round(55 + r * dy)] for r in range(R) for c in range(C)}
-                edges = []
-                for r in range(R):
-                    for c in range(C):
-                        if v[r][c] == '#':
-                            continue
-                        if c + 1 < C and v[r][c + 1] != '#':
-                            edges.append(dict(u=str((r, c)), v=str((r, c + 1)), w=None))
-                        if r + 1 < R and v[r + 1][c] != '#':
-                            edges.append(dict(u=str((r, c)), v=str((r + 1, c)), w=None))
-                return {'nodes': nodes, 'edges': edges, 'h': round(110 + dy * (R - 1)), 'grid': True}
-            if isinstance(v, dict) and v and all(isinstance(x, dict) for x in v.values()) and \
-                    all(_num(c) for x in v.values() for c in x.values()):
-                ids = [str(k) for k in v] + [str(w) for x in v.values() for w in x if str(w) not in {str(k) for k in v}]
-                ids = list(dict.fromkeys(ids))
-                if len(ids) > 40:
-                    return None
-                links = [(str(a), str(b)) for a, x in v.items() for b in x]
-                return {'nodes': _layout(ids, positions, links), 'h': 300,
-                        'edges': [dict(u=str(a), v=str(b), w=c, dir=True) for a, x in v.items() for b, c in x.items()]}
-            if isinstance(v, dict) and v and all(isinstance(x, (list, tuple, set)) for x in v.values()):
-                flat = [e for x in v.values() for e in x]
-                weighted = bool(flat) and all(isinstance(e, tuple) and len(e) == 2 and _num(e[1]) for e in flat)
-                pairs = [(str(a), str(e[0] if weighted else e), e[1] if weighted else None) for a, x in v.items() for e in x]
-                ids = list(dict.fromkeys([str(k) for k in v] + [b for _, b, _ in pairs]))
-                if len(ids) > 40:
-                    return None
-                have = {(a, b) for a, b, _ in pairs}
-                directed = any((b, a) not in have for a, b, _ in pairs)
-                edges, seen = [], set()
-                for a, b, w in pairs:
-                    if not directed:
-                        if (b, a) in seen and a != b:
-                            continue
-                        seen.add((a, b))
-                    edges.append(dict(u=a, v=b, w=w, **({'dir': True} if directed else {})))
-                return {'nodes': _layout(ids, positions, [(a, b) for a, b, _ in pairs]), 'edges': edges, 'h': 300}
-            if isinstance(v, list) and v and all(isinstance(e, tuple) and len(e) in (2, 3) for e in v):
-                verts = created.get('vertices') or created.get('V') or []
-                ids = list(dict.fromkeys([str(x) for x in verts if not isinstance(x, (list, dict))] + [str(x) for e in v for x in e[:2]]))
-                if len(ids) > 40:
-                    return None
-                return {'nodes': _layout(ids, positions, [(str(e[0]), str(e[1])) for e in v]), 'h': 300,
-                        'edges': [dict(u=str(e[0]), v=str(e[1]), w=e[2] if len(e) == 3 else None) for e in v]}
-    except Exception:
-        return None
+            try:
+                g = _graph_of(v, created, positions)
+            except Exception:
+                g = None
+            if g is not None:
+                return g
     return None
 
 
@@ -727,17 +963,17 @@ def run_live(payload):
         elif p.get('gheap'):
             graph = heap_graph(res['steps'], p['gheap'])
         elif p.get('gsplit'):
-            made = res.get('created') or {}
+            made = res.get('inputs') or {}
             graph = split_graph(made.get('capacity') or {}, made.get('node_cap') or {}, p.get('positions'))
             if p.get('gresid'):
                 graph = with_reverse(graph)
         elif p.get('gmatch'):
-            made = res.get('created') or {}
+            made = res.get('inputs') or {}
             graph = match_graph(made.get('left') or [], made.get('right') or [], made.get('edges') or [])
             if p.get('gresid'):
                 graph = with_reverse(graph, 16)
         elif not p.get('same_input'):
-            graph = infer_graph(res.get('created') or {}, p.get('positions'))
+            graph = infer_graph(res.get('inputs') or {}, p.get('positions'), res.get('call_args'))
             if graph is not None and p.get('gresid'):
                 graph = with_reverse(graph)
     except Exception:

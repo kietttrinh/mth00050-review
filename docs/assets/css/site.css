@@ -145,6 +145,9 @@ figure.fig.trace, figure.fig.trace > figcaption, .trace-box { text-align: left; 
 .pt-head { margin-bottom: 6px; font-weight: 700; font-size: .85em; color: var(--muted); }
 .pt-frame { padding: 4px 8px 6px; border: 1px solid var(--fg); background: var(--quote-bg); }
 .pt-ftitle { margin-bottom: 2px; font: 700 .82em var(--mono-font); }
+.pt-frame + .pt-frame { margin-top: 6px; }
+.pt-frame.pt-up { border-color: var(--quote-border); opacity: .85; }
+.pt-attrs td.k { color: var(--muted); }
 table.pt-vars { margin: 0; border-collapse: separate; border-spacing: 0 3px; }
 .pt-vars td { padding: 0 6px; font: 500 .82em/1.55 var(--mono-font); }
 .pt-vars td.name { text-align: right; }
