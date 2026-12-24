@@ -629,6 +629,11 @@ heap: String.raw`class MaxHeap:
             a[1] = last
             sift_down(a, 1, len(a) - 1)
         return top
+    def peek(self):
+        # the largest key, without removing it
+        return self.a[1]
+    def __len__(self):
+        return len(self.a) - 1
 
 def sift_down(a, i, n):
     # a is 1-indexed, n = number of elements
@@ -654,6 +659,94 @@ def build_heap(items):
 # For a max-heap, negate the keys.
 # Items that cannot be compared: push (priority, next(tie), item)
 # with tie = count().`,
+
+minheap: String.raw`class MinHeap:
+    # 1-indexed array: children of i are 2i and 2i+1; the parent is i//2
+    # Same code as MaxHeap, with the comparisons turned around
+    def __init__(self):
+        self.a = [None]
+    def push(self, x):
+        a = self.a
+        a.append(x)
+        i = len(a) - 1
+        # sift up
+        while i > 1 and a[i // 2] > a[i]:
+            a[i // 2], a[i] = a[i], a[i // 2]
+            i //= 2
+    def pop(self):
+        a = self.a
+        top = a[1]
+        last = a.pop()
+        if len(a) > 1:
+            # move the last element to the root, then sift down
+            a[1] = last
+            sift_down_min(a, 1, len(a) - 1)
+        return top
+    def peek(self):
+        # the smallest key, without removing it
+        return self.a[1]
+    def __len__(self):
+        return len(self.a) - 1
+
+def sift_down_min(a, i, n):
+    # a is 1-indexed, n = number of elements
+    while True:
+        l = 2 * i
+        r = 2 * i + 1
+        small = i
+        if l <= n and a[l] < a[small]:
+            small = l
+        if r <= n and a[r] < a[small]:
+            small = r
+        if small == i:
+            return
+        a[i], a[small] = a[small], a[i]
+        i = small`,
+
+heapq_use: String.raw`import heapq
+from itertools import count
+
+def heap_sort(items):
+    # heapq is a min-heap on a plain list: the smallest comes out first
+    h = []
+    for x in items:
+        heapq.heappush(h, x)
+    out = []
+    while h:
+        out.append(heapq.heappop(h))
+    return out
+
+def heap_sort_desc(items):
+    # a max-heap: push -x, and negate again when popping
+    h = []
+    for x in items:
+        heapq.heappush(h, -x)
+    out = []
+    while h:
+        out.append(-heapq.heappop(h))
+    return out
+
+def k_largest(nums, k):
+    # keep a min-heap of the k largest so far: its root is the smallest
+    h = []
+    for x in nums:
+        heapq.heappush(h, x)
+        if len(h) > k:
+            heapq.heappop(h)
+    return sorted(h, reverse=True)
+
+def run_tasks(tasks):
+    # a smaller priority number runs first; tie breaks equal priorities
+    # so Python never has to compare the task names
+    tie = count()
+    h = []
+    for priority, name in tasks:
+        heapq.heappush(h, (priority, next(tie), name))
+    order = []
+    while h:
+        priority, _, name = heapq.heappop(h)
+        order.append(name)
+    return order`,
 
 mst: String.raw`class DSU:
     # items can be any hashable value

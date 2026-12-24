@@ -33,7 +33,7 @@ FAILING_INPUT = {
 
 # Demos whose published drawing is not a picture of their input text (different vertex names, or a bigger graph
 # that the input only mentions a part of).
-DRAWING_EXEMPT = {'from_matrix', 'get_path', 'fw_path', 'heap', 'MaxHeap.__init__', 'MaxHeap.pop'}      # heap drawings are sized by the run
+DRAWING_EXEMPT = {'from_matrix', 'get_path', 'fw_path'}
 
 
 def signature(g):
@@ -82,8 +82,8 @@ def main():
                 problems.append('failing input: the last step has no result')
         # the drawing of an input that was only touched (a comment added) must match the published drawing
         pub = graphs.get(t.get('graph'))
-        if pub is not None and tid not in DRAWING_EXEMPT:
-            touched = dict(base, src=t['src'] + '\n# edited', same_input=False, positions=pub['nodes'], gheap=t.get('gheap'),
+        if pub is not None and tid not in DRAWING_EXEMPT and not (t.get('gheap') or t.get('gheap0')):      # a heap drawing is sized by the run
+            touched = dict(base, src=t['src'] + '\n# edited', same_input=False, positions=pub['nodes'], gheap=t.get('gheap'), gheap0=t.get('gheap0'),
                            gsplit=bool(t.get('gsplit')), gresid=bool(t.get('gresid')), gmatch=bool(t.get('gmatch')))
             g = json.loads(tracer.run_live(json.dumps(touched))).get('graph')
             if g is None:

@@ -617,12 +617,13 @@ def parent_graph(steps, var, positions, h=300):
 # ----------------------------------------------------------------------------------------------
 # Graph drawn for an edited input
 # ----------------------------------------------------------------------------------------------
-def heap_graph(steps, var):
+def heap_graph(steps, var, zero=False):
+    """The tree of a heap list: 1-indexed (slot 0 unused) by default, 0-indexed like heapq when `zero` is set."""
     size = 1
     for s in steps:
         j = s['vars'].get(var)
         if j and j['t'] == 'list':
-            size = max(size, len(j['v']) - 1)
+            size = max(size, len(j['v']) - (0 if zero else 1))
     size = max(1, min(size, 31))
     levels = size.bit_length()
     nodes = {}
@@ -630,8 +631,11 @@ def heap_graph(steps, var):
         lv = i.bit_length() - 1
         pos = i - (1 << lv)
         x = round(290 + (pos - ((1 << lv) - 1) / 2) * (520 / (1 << lv)) * (0.9 if lv else 1))
-        nodes[str(i)] = [x, 40 + lv * 78]
-    edges = [dict(u=str(i // 2), v=str(i)) for i in range(2, size + 1)]
+        nodes[str(i - 1 if zero else i)] = [x, 40 + lv * 78]
+    if zero:
+        edges = [dict(u=str((i - 2) // 2), v=str(i - 1)) for i in range(2, size + 1)]
+    else:
+        edges = [dict(u=str(i // 2), v=str(i)) for i in range(2, size + 1)]
     return {'nodes': nodes, 'edges': edges, 'h': 90 + (levels - 1) * 78}
 
 
@@ -962,6 +966,8 @@ def run_live(payload):
             graph = parent_graph(res['steps'], p['gpar'], pos)
         elif p.get('gheap'):
             graph = heap_graph(res['steps'], p['gheap'])
+        elif p.get('gheap0'):
+            graph = heap_graph(res['steps'], p['gheap0'], zero=True)
         elif p.get('gsplit'):
             made = res.get('inputs') or {}
             graph = split_graph(made.get('capacity') or {}, made.get('node_cap') or {}, p.get('positions'))

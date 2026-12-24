@@ -6,7 +6,7 @@
   var ASSET = (document.currentScript && document.currentScript.src || '').replace(/js\/live\.js.*$/, '');
   var TIMEOUT = 8000;             // ms of running time before the worker is killed (an infinite loop must not freeze the page)
   var MAX_STEPS = 800;
-  var TRACER_VERSION = '4';       // raise it whenever tools/tracer.py changes, so a cached copy is not used with newer scripts
+  var TRACER_VERSION = '5';       // raise it whenever tools/tracer.py changes, so a cached copy is not used with newer scripts
 
   function esc(s) { return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
   function H(tag, cls, html, parent) {
@@ -202,7 +202,7 @@
       var payload = {
         snippet: listing(base), func: base.func, code: st.code, src: st.src, watch: base.watch,
         mark_lines: codeChanged ? null : lines, all_locals: codeChanged, same_input: !srcChanged, max_steps: MAX_STEPS,
-        gtree: base.gtree || null, gpar: base.gpar || null, gheap: base.gheap || null, gsplit: !!base.gsplit, gresid: !!base.gresid, gmatch: !!base.gmatch,
+        gtree: base.gtree || null, gpar: base.gpar || null, gheap: base.gheap || null, gheap0: base.gheap0 || null, gsplit: !!base.gsplit, gresid: !!base.gresid, gmatch: !!base.gmatch,
         positions: (window.GRAPHS[base.graph] || {}).nodes || null
       };
       R.send('run', JSON.stringify(payload), function (s) {

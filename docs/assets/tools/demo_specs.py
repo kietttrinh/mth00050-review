@@ -747,6 +747,98 @@ def build_demos(add, code, GRAPHS, adjacency):
         lambda ns: ns['build_heap']([3, 9, 2, 7, 5, 8]), hide=[],
         pcfg=[['heap', 'a'], ['n', 'i', 'cur']], expect=lambda r: r[0] == 9)
 
+    # min-heap and heapq (same page)
+    def min_src(items, call):
+        return 'h = MinHeap()\nfor x in %r:\n    h.push(x)\n%s' % (items, call)
+
+    add('MinHeap.__init__', 'MinHeap()', 'HEAP', 'gen', code['minheap'], 'MinHeap.__init__',
+        [r'self\.a = \[None\]'],
+        ['Mảng a có phần tử 0 bỏ trống (None) để chỉ số bắt đầu từ 1, giống MaxHeap. Heap rỗng: {a}.'],
+        ['a=self.a'],
+        None, src="MinHeap()", ret='heap rỗng: a = [None]', hide=[],
+        pcfg=[['heap', 'a']], expect=lambda r: r.a == [None])
+
+    add('MinHeap.push', 'push(self, x)', 'HEAP', 'gen', code['minheap'], 'MinHeap.push',
+        [r'i = len\(a\) - 1', r'i //= 2'],
+        ['Thêm {x} vào cuối mảng, ở vị trí {i}. Mảng: {a}.',
+         'Cha lớn hơn con nên hai phần tử đã đổi chỗ; {x} nay nằm ở vị trí {i}. Mảng: {a}.'],
+        ['x', 'i', 'a'],
+        None, src=min_src([3, 5, 4, 8, 9], 'h.push(1)'),
+        ret=heap_after, hide=[],
+        pcfg=[['heap', 'a'], ['n', 'i', 'cur']], expect=lambda r: r is None)
+
+    add('MinHeap.pop', 'pop(self)', 'HEAP', 'gen', code['minheap'], 'MinHeap.pop',
+        [r'last = a\.pop\(\)', r'sift_down_min\(a, 1', r'return top'],
+        ['Lấy khoá nhỏ nhất ở gốc: top = {top}; lấy phần tử cuối ra khỏi mảng: last = {last}.',
+         'Đặt {last} lên gốc rồi gọi sift_down_min: đổi chỗ với con nhỏ hơn cho đến khi đúng thứ tự heap. Mảng: {a}.',
+         'Trả về khoá nhỏ nhất đã lấy: {_ret}.'],
+        ['top', 'last', 'a', '_ret'],
+        None, src=min_src([1, 3, 2, 5, 9, 8], 'h.pop()'), hide=[],
+        pcfg=[['heap', 'a'], ['sn', ['1'], 'cur']], expect=lambda r: r == 1)
+
+    add('MinHeap.peek', 'peek(self)', 'HEAP', 'gen', code['minheap'], 'MinHeap.peek',
+        [r'return self\.a\[1\]'],
+        ['Khoá nhỏ nhất luôn ở gốc a[1], nên đọc nó tốn O(1) và không thay đổi heap: {_ret}.'],
+        ['a=self.a', '_ret'],
+        None, src=min_src([1, 3, 2, 5, 9, 8], 'h.peek()'), hide=[],
+        pcfg=[['heap', 'a'], ['sn', ['1'], 'cur']], expect=lambda r: r == 1)
+
+    add('MinHeap.__len__', '__len__(self)', 'HEAP', 'gen', code['minheap'], 'MinHeap.__len__',
+        [r'return len\(self\.a\) - 1'],
+        ['Số phần tử là độ dài mảng trừ đi ô 0 bỏ trống: {_ret}. Nhờ có __len__, len(h) dùng được như với list.'],
+        ['a=self.a', '_ret'],
+        None, src=min_src([1, 3, 2, 5, 9, 8], 'len(h)'), hide=[],
+        pcfg=[['heap', 'a']], expect=lambda r: r == 6)
+
+    def min_down(ns):
+        a = [None, 8, 3, 4, 7, 5]
+        ns['sift_down_min'](a, 1, 5)
+        return a
+    add('heap_min', 'Heapify xuống (sift_down_min)', 'HEAP', 'heap', code['minheap'], 'sift_down_min',
+        [r'small = i$', r'if small == i:', r'i = small'],
+        ['Tại nút {i}: con trái ở {l}, con phải ở {r}.',
+         'Đã so xong với hai con: phần tử nhỏ nhất trong ba nút nằm ở vị trí small = {small}.',
+         'Đổi chỗ a[i] với a[small], rồi đi xuống vị trí mới i = {i}.'],
+        ['a', 'i', 'l', 'r', 'small', 'n'], min_down, expect=lambda r: r[1:] == [3, 5, 4, 7, 8],
+        pcfg=[['heap', 'a'], ['n', 'i', 'cur']])
+
+    # heapq: lists are 0-indexed (children of i are 2i+1 and 2i+2)
+    add('heap_sort', 'heap_sort(items)', 'HEAP0', 'gen', code['heapq_use'], 'heap_sort',
+        [r'heapq\.heappush\(h, x\)', r'out\.append\(heapq\.heappop\(h\)\)', r'return out'],
+        ['Đẩy {x} vào heap bằng heappush; heapq tự giữ phần tử nhỏ nhất ở h[0]. Heap: {h}.',
+         'heappop lấy phần tử nhỏ nhất ở h[0] và xếp lại heap. Kết quả: {out}. Heap còn: {h}.',
+         'Heap rỗng: các phần tử đã ra theo thứ tự tăng dần, {_ret}.'],
+        ['x', 'h', 'out', '_ret'],
+        None, src="heap_sort([5, 3, 8, 1, 9, 2])", hide=[],
+        pcfg=[['heap0', 'h']], expect=lambda r: r == [1, 2, 3, 5, 8, 9])
+
+    add('heap_sort_desc', 'heap_sort_desc(items)', 'HEAP0', 'gen', code['heapq_use'], 'heap_sort_desc',
+        [r'heapq\.heappush\(h, -x\)', r'out\.append\(-heapq\.heappop\(h\)\)', r'return out'],
+        ['Đẩy -{x} (số đối của {x}) vào heap: phần tử nhỏ nhất của h là số đối của phần tử lớn nhất. Heap: {h}.',
+         'heappop lấy số đối nhỏ nhất rồi đổi dấu lại, được phần tử lớn nhất. Kết quả: {out}. Heap còn: {h}.',
+         'Heap rỗng: các phần tử đã ra theo thứ tự giảm dần, {_ret}.'],
+        ['x', 'h', 'out', '_ret'],
+        None, src="heap_sort_desc([5, 3, 8, 1, 9, 2])", hide=[],
+        pcfg=[['heap0', 'h']], expect=lambda r: r == [9, 8, 5, 3, 2, 1])
+
+    add('k_largest', 'k_largest(nums, k)', 'HEAP0', 'gen', code['heapq_use'], 'k_largest',
+        [r'heapq\.heappush\(h, x\)', r'heapq\.heappop\(h\)$', r'return sorted'],
+        ['Đẩy {x} vào heap. Heap: {h}.',
+         'Heap có quá k = {k} phần tử nên bỏ đi phần tử nhỏ nhất ở gốc. Heap: {h}.',
+         'Heap giữ đúng {k} phần tử lớn nhất; sắp giảm dần: {_ret}.'],
+        ['x', 'k', 'h', '_ret'],
+        None, src="k_largest([5, 3, 8, 1, 9, 2], 3)", hide=[],
+        pcfg=[['heap0', 'h']], expect=lambda r: r == [9, 8, 5])
+
+    add('run_tasks', 'run_tasks(tasks)', None, 'gen', code['heapq_use'], 'run_tasks',
+        [r'heapq\.heappush\(h, \(priority', r'order\.append\(name\)', r'return order'],
+        ['Đẩy bộ ba (priority, thứ tự đến, tên) = ({priority}, ..., {name}) vào heap. Heap: {h}.',
+         'heappop lấy bộ ba nhỏ nhất: độ ưu tiên nhỏ hơn đi trước, bằng nhau thì thứ tự đến nhỏ hơn đi trước. Thứ tự chạy: {order}.',
+         'Hết việc: thứ tự chạy là {_ret}.'],
+        ['priority', 'name', 'h', 'order', '_ret'],
+        None, src="run_tasks([(2, 'write'), (1, 'read'), (2, 'test')])", hide=[],
+        expect=lambda r: r == ['read', 'write', 'test'])
+
     # ------------------------------------------------------------------ tree/union-find.html
     dsu_pos = {str(i): [70 + (i - 1) * 90, 150] for i in range(1, 7)}
     DSU_RULES = [['eall', '_', 'off'], ['up', 'parent', 'pick']]

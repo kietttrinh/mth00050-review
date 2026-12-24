@@ -138,6 +138,11 @@
           var want = kind === 'key' ? (v == null ? [] : [v]) : (v || []);
           for (var sl in slot) if (want.indexOf(slot[sl]) >= 0) n[sl] = r[2];
         }
+        else if (kind === 'heap0') {              // a 0-indexed list (heapq); nodes beyond the end are hidden
+          var len0 = (v || []).length;
+          Object.keys(c.G.nodes).forEach(function (x) { n[x] = +x < len0 ? '' : 'off'; nt[x] = +x < len0 ? v[+x] : ''; });
+          c.G.edges.forEach(function (ed, k) { e[k] = +ed.v < len0 ? '' : 'off'; });
+        }
         else if (kind === 'heap') {               // 1-indexed array, a[0] unused; nodes beyond the end are hidden
           var len = (v || []).length;
           Object.keys(c.G.nodes).forEach(function (x) { n[x] = +x < len ? '' : 'off'; nt[x] = +x < len ? v[+x] : ''; });

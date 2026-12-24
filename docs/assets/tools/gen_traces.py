@@ -59,6 +59,11 @@ GRAPHS = {
         'edges': [dict(u=u, v=v) for u, v in [('1', '2'), ('1', '3'), ('2', '4'), ('2', '5'), ('3', '6')]],
         'h': 250,
     },
+    'HEAP0': {                                  # a heapq list: slot i has children 2i+1 and 2i+2
+        'nodes': {'0': [290, 40], '1': [170, 115], '2': [410, 115], '3': [110, 195], '4': [230, 195], '5': [350, 195], '6': [470, 195]},
+        'edges': [dict(u=u, v=v) for u, v in [('0', '1'), ('0', '2'), ('1', '3'), ('1', '4'), ('2', '5'), ('2', '6')]],
+        'h': 250,
+    },
     'NET': {
         'nodes': {'s': [40, 150], 'a': [170, 60], 'b': [170, 240], 'c': [345, 60], 'd': [345, 240], 't': [500, 150]},
         'edges': edges([('s', 'a', 10), ('s', 'b', 10), ('a', 'b', 2), ('a', 'c', 4), ('a', 'd', 8), ('b', 'd', 9),
@@ -189,6 +194,8 @@ def build(code):
         for rule in (pcfg or []):
             if rule[0] == 'heap':
                 out[tid]['gheap'] = rule[1]
+            if rule[0] == 'heap0':
+                out[tid]['gheap0'] = rule[1]
             if rule[0] == 'split':
                 out[tid]['gsplit'] = True
             if rule[0] == 'resid':
