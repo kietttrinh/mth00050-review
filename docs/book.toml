@@ -1,0 +1,25 @@
+[book]
+title = "Ôn tập đồ thị MTH50"
+description = "Interactive review notes for the graph theory part of MTH00050"
+language = "vi"
+
+[output.html]
+# Straight quotes and "--" must reach KaTeX and the Python snippets unchanged.
+smart-punctuation = false
+site-url = "/mth00050-review/"
+git-repository-url = "https://github.com/kietttrinh/mth00050-review"
+additional-css = [
+    "src/assets/vendor/rust-book/ferris.css",
+    "src/assets/vendor/rust-book/listing.css",
+    "src/assets/vendor/rust-book/caption.css",
+    "src/assets/css/site.css",
+]
+# The order matters: data files first, app.js last.
+additional-js = [
+    "src/assets/js/content.js",
+    "src/assets/js/quiz-data.js",
+    "src/assets/js/trace-data.js",
+    "src/assets/js/trace.js",
+    "src/assets/js/quiz.js",
+    "src/assets/js/app.js",
+]

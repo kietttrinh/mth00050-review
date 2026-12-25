@@ -9,6 +9,9 @@ __pycache__/
 .venv/
 .pytest_cache/
 
+# mdBook output
+docs/book/
+
 # Local tooling and private notes
 .claude/
 .ai/

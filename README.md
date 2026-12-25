@@ -9,29 +9,39 @@ review site and a practice notebook.
 
 ```
 .
-├── docs/                        # Static site published by GitHub Pages
-│   ├── index.html
-│   ├── .nojekyll                # Skip Jekyll processing, serve files as-is
-│   └── assets/
-│       ├── css/styles.css       # Site styles
-│       └── js/
-│           ├── content.js       # Python snippets, exercise list, study plan
-│           └── app.js           # Step-by-step visualizers and page logic
+├── docs/                        # mdBook project
+│   ├── book.toml                # Book configuration
+│   ├── theme/                   # Extra <head> lines (KaTeX) and the favicon; the theme itself is stock
+│   └── src/
+│       ├── SUMMARY.md           # Table of contents
+│       ├── index.md, intro/, graph/, tree/, network/, review/, appendix/
+│       └── assets/
+│           ├── css/site.css     # Styles of the demos, quizzes and tools
+│           ├── js/              # Python snippets, quizzes, step viewers, in-page editor
+│           └── tools/           # Scripts that generate and check the demos
 ├── notebooks/
-│   └── graph-theory-review-mth00050.ipynb   # Practice notebook (auto-checked exercises)
+│   └── graph-theory.ipynb       # Practice notebook (auto-checked exercises)
 ├── .gitignore
 └── README.md
 ```
 
 ## Run locally
 
-The site has no build step. Serve `docs/` with any static server:
+Install [mdBook](https://rust-lang.github.io/mdBook/) (`brew install mdbook`), then:
 
 ```bash
-python3 -m http.server 8000 --directory docs
+mdbook serve docs --open
 ```
 
-Then open http://localhost:8000.
+`mdbook build docs` writes the static site to `docs/book/`, which is not committed.
+
+After changing a Python snippet in `docs/src/assets/js/content.js`, regenerate and check the demos:
+
+```bash
+PYTHONHASHSEED=0 python3 docs/src/assets/tools/gen_traces.py
+python3 docs/src/assets/tools/check_demos.py
+python3 docs/src/assets/tools/check_live.py
+```
 
 ## Notebook
 
@@ -40,5 +50,5 @@ or open the `.ipynb` file in Jupyter, VS Code or Kaggle.
 
 ## Deployment
 
-GitHub Pages is configured to publish from the `main` branch, `/docs` folder
-(Settings → Pages → Build and deployment → Deploy from a branch).
+`.github/workflows/pages.yml` builds the book with mdBook and publishes it to GitHub Pages
+on every push to `main` that changes `docs/`.
